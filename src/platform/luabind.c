@@ -58,7 +58,7 @@ typedef struct {
     char host[256];
     int port;
     uint8_t key[32];
-    uint8_t output[64*1024];
+    uint8_t output[MESSAGE_BYTES_MAX + 8192];
     size_t output_len,output_pos;
     net_async a;
 } conn_slot;
@@ -294,13 +294,17 @@ static int l_net_send(lua_State *l)
         memmove(s->output,s->output+s->output_pos,s->output_len-s->output_pos);
         s->output_len-=s->output_pos;s->output_pos=0;
     }
-    if(len>NOISE_FRAME_MAX_PT || len+NOISE_FRAME_OVERHEAD>sizeof s->output-s->output_len){
+    size_t frames = len / NOISE_FRAME_MAX_PT + (len % NOISE_FRAME_MAX_PT != 0);
+    if(len>sizeof s->output || len+frames*NOISE_FRAME_OVERHEAD>sizeof s->output-s->output_len){
         ev_net_closed(s->token,"send queue full; reconnect required");abort_connection(s);lua_pushboolean(l,0);return 1;
     }
-    size_t n=noise_session_send(&s->a.c.sess,(const uint8_t *)data,len,s->output+s->output_len,sizeof s->output-s->output_len);
-    if(!n){ev_net_closed(s->token,"encrypt failed");abort_connection(s);}
-    else s->output_len+=n;
-    lua_pushboolean(l,n!=0);
+    while(len) {
+        size_t chunk=len>NOISE_FRAME_MAX_PT?NOISE_FRAME_MAX_PT:len;
+        size_t n=noise_session_send(&s->a.c.sess,(const uint8_t *)data,chunk,s->output+s->output_len,sizeof s->output-s->output_len);
+        if(!n){ev_net_closed(s->token,"encrypt failed");abort_connection(s);break;}
+        s->output_len+=n;data+=chunk;len-=chunk;
+    }
+    lua_pushboolean(l,len==0);
     return 1;
 }
 

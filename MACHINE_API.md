@@ -13,7 +13,7 @@ Bare `cooloo` prints short human help; `--help` prints full human help.
 GUI-only flags are not message flags. `--gui` explicitly launches the GUI;
 combining it with a command or --json is an error. `version` is local/offline.
 Use argv arrays, never shell command strings; SEND stdin preserves UTF-8 bytes including
-newlines (1–4096 bytes, no NUL). Machine stdin/stdout use binary mode on Windows.
+newlines (1–65536 bytes, no NUL). Machine stdin/stdout use binary mode on Windows.
 COOLOO_CONFIG and COOLOO_HOST retain their ordinary meaning; no automatic registration.
 
 Machine mode never prompts for TOFU. Unknown server -> server-untrusted, changed pin ->

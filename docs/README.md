@@ -98,14 +98,14 @@ Provider contract:
   events cannot attach to a new connection. Cache callbacks carry an epoch.
 - DNS/connect setup and all workbench cache scans/appends/metadata writes run on
   workers, not in UI frames. Network reads are one frame/connection/tick and
-  encrypted output queues are bounded to 64 KiB/connection with partial writes.
+  encrypted output queues are bounded to 72 KiB/connection with partial writes.
 - Cache worker: 32 jobs, 2000-message initial window, 200-message history pages,
   10000 displayed messages maximum. Queue full fails explicitly. Per-stream
   backpressure keeps END/FOLLOW behind durable appends. Disk format is unchanged;
   scans remain linear on the worker (not an on-disk index). File-lock waits and
   scans are cancelable during shutdown. OS DNS/filesystem calls themselves have
   OS-controlled latency; shutdown joins owned workers, never leaves them running.
-- Local mock import is incremental (4 KiB/tick), validates 4096-byte UTF-8 lines,
+- Local mock import is incremental (4 KiB/tick), validates 65536-byte UTF-8 lines,
   and retains the latest 2000 in-memory messages. Fixture text is never executed.
 
 The platform C loop owns the network pump and Lite-style fixed FPS pacing.

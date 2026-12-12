@@ -260,12 +260,15 @@ int net_send(netconn *c, const void *pt, size_t len)
     uint8_t frame[NOISE_FRAME_MAX_PT + NOISE_FRAME_OVERHEAD];
     size_t n;
 
-    if (len > NOISE_FRAME_MAX_PT)
-        return -1;
-    n = noise_session_send(&c->sess, pt, len, frame, sizeof frame);
-    if (!n)
-        return -1;
-    return write_full(c->fd, frame, n);
+    const uint8_t *data = pt;
+    while (len) {
+        size_t chunk = len > NOISE_FRAME_MAX_PT ? NOISE_FRAME_MAX_PT : len;
+        n = noise_session_send(&c->sess, data, chunk, frame, sizeof frame);
+        if (!n || write_full(c->fd, frame, n)) return -1;
+        data += chunk;
+        len -= chunk;
+    }
+    return 0;
 }
 
 /* Single nonblocking socket write; preserves partial encrypted frames in caller. */

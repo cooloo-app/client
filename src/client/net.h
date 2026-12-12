@@ -11,6 +11,7 @@
 #include <stdint.h>
 
 #include "noise_xx.h"
+#include "record.h"
 
 typedef struct {
     int      fd;
@@ -18,7 +19,7 @@ typedef struct {
     char     server_fp[65];            /* server static key fingerprint */
     char     nick[65];                 /* greeting nick; "" = unregistered */
     /* decrypted stream buffer (line extraction) */
-    uint8_t  plain[64 * 1024 + 1];
+    uint8_t  plain[RECORD_MAX + NOISE_FRAME_MAX_PT + 1];
     size_t   plain_len;
     /* v2: raw frame accumulator for nonblocking net_try_recv */
     uint8_t  raw[NOISE_FRAME_MAX_PT + NOISE_FRAME_OVERHEAD];
@@ -48,7 +49,7 @@ int  net_connect_trust(netconn *c, const char *host, int port,
                        const uint8_t sk[32],
                        char *errbuf, size_t errcap);
 
-/* Send helpers: whole plaintext chunk in one frame. 0 ok. */
+/* Send helpers: split plaintext across bounded frames. 0 ok. */
 int  net_send(netconn *c, const void *pt, size_t len);
 int net_try_write(netconn *c,const void *data,size_t len,size_t *written);
 int  net_send_line(netconn *c, const char *line);

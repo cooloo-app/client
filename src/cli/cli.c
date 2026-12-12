@@ -161,7 +161,7 @@ out:net_close(&c);return rc;
 }
 int cooloo_cli_send(int argc,char **argv)
 {
-    netconn c;char self[65],text[4097],line[512],uuid[33];size_t n=0;int i,rc=1;
+    netconn c;char self[65],text[MESSAGE_BYTES_MAX+1],line[512],uuid[33];size_t n=0;int i,rc=1;
     if(argc>=5 && !strcmp(argv[3],"--message-id")) {
         if(!message_id_valid(argv[4]))return 2;
         strcpy(uuid,argv[4]);for(i=3;i<argc-2;i++)argv[i]=argv[i+2];argc-=2;
@@ -172,11 +172,15 @@ int cooloo_cli_send(int argc,char **argv)
         n=fread(text,1,sizeof text,stdin);if(ferror(stdin))return 1;
     }
     else for(i=3;i<argc;i++) {
-        size_t k=strlen(argv[i]);if(n+k+(i>3)>4096)return 2;
+        size_t k=strlen(argv[i]);if(n+k+(i>3)>MESSAGE_BYTES_MAX)goto invalid_content;
         if(i>3)text[n++]=' ';
         memcpy(text+n,argv[i],k);n+=k;
     }
-    if(!n||n>4096||memchr(text,0,n))return 2;
+    if(!n||n>MESSAGE_BYTES_MAX||memchr(text,0,n)) {
+invalid_content:
+        fprintf(stderr,"message must contain 1..%d UTF-8 bytes without NUL\n",MESSAGE_BYTES_MAX);
+        return 2;
+    }
     if(connect_client(&c,self))return 1;
     if(cooloo_machine)printf("{\"schema\":1,\"type\":\"sending\",\"message_id\":\"%s\"}\n",uuid);
     else fprintf(stderr,"message_id=%s\n",uuid);
@@ -197,7 +201,7 @@ static int sync_meta(netconn *c,const char *self,const char *address)
 }
 static int receive(netconn *c,const char *self,int raw,int cache,int follow,long long cursor)
 {
-    char line[RECORD_MAX],json[RECORD_MAX];struct record r;
+    char line[1024],json[RECORD_MAX];struct record r;
     for(;;){
         long long end;size_t len;char extra;
         if(net_read_line(c,line,sizeof line))return 1;
@@ -268,7 +272,7 @@ static int history_add(struct history_view *h,const struct record *r,long long e
 }
 static int history_fetch(netconn *c,const char *self,const char *peer,const char *offset,int sent,struct history_view *h)
 {
-    char line[RECORD_MAX],json[RECORD_MAX];struct record r;long long end,last=strtoll(offset,NULL,10);size_t len;char extra;
+    char line[1024],json[RECORD_MAX];struct record r;long long end,last=strtoll(offset,NULL,10);size_t len;char extra;
     snprintf(line,sizeof line,"%s %s %s\n",sent?"SENT":"READ",peer,offset);
     if(net_send_line(c,line))return -1;
     for(;;) {

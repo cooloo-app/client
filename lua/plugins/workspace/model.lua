@@ -129,8 +129,8 @@ function M.new(provider,storage,transcripts)
     local original=text(d)
     local submitted,ref=Threads.prepare(original)
     if not submitted then return false,ref end
-    if #submitted>4096 or submitted:find('%z') or not utf8.len(submitted) then
-      return false,'message must contain 1..4096 UTF-8 bytes without NUL'
+    if #submitted>65536 or submitted:find('%z') or not utf8.len(submitted) then
+      return false,'message must contain 1..65536 UTF-8 bytes without NUL'
     end
     local target=id
     if ref then

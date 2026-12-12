@@ -54,7 +54,7 @@ static int string(const char **p, char *out, size_t cap)
             c=(unsigned char)*(*p)++;
             if (c=='u') {
                 int a,b;
-                if (strlen(*p)<4 || (*p)[0]!='0' || (*p)[1]!='0' || (a=hex((*p)[2]))<0 || (b=hex((*p)[3]))<0) return -1;
+                if ((*p)[0]!='0' || (*p)[1]!='0' || (a=hex((*p)[2]))<0 || (b=hex((*p)[3]))<0) return -1;
                 c=(unsigned char)(a*16+b); *p+=4;
             } else if (c=='n') c='\n'; else if(c=='r')c='\r'; else if(c=='t')c='\t';
             else if(c!='"' && c!='\\' && c!='/')return -1;
@@ -141,17 +141,24 @@ static int truncate_file(FILE *f,long long n)
 }
 /* Scan complete records under the process-shared file lock. Discard only an
  * incomplete final record; malformed complete records fail closed. */
-static long long scan(FILE *f, cancel_fn cancel, void *ctx)
+static long long scan_lines(FILE *f, cancel_fn cancel, void *ctx, char *line)
 {
-    char line[RECORD_MAX];struct record r;long long off=0;
+    struct record r;long long off=0;
     rewind(f);
-    while(fgets(line,sizeof line,f)) {
+    while(fgets(line,RECORD_MAX,f)) {
         if(cancel && cancel(ctx))return -1;
         size_t n=strlen(line);
         if(!n||line[n-1]!='\n') {if(!feof(f))return -1;if(truncate_file(f,off))return -1;break;}
         line[n-1]=0;if(record_parse(line,&r))return -1;off+=(long long)n;
     }
     return ferror(f)?-1:off;
+}
+static long long scan(FILE *f, cancel_fn cancel, void *ctx)
+{
+    char *line=malloc(RECORD_MAX);
+    long long result=line?scan_lines(f,cancel,ctx,line):-1;
+    free(line);
+    return result;
 }
 static FILE *open_cache(const char *server,const char *self,const char *room,cancel_fn cancel,void *ctx)
 {
@@ -200,16 +207,18 @@ int cache_read(const char *server,const char *self,const char *room,cache_visit 
 {return cache_read_controlled(server,self,room,visit,ctx,NULL,NULL);}
 int cache_read_controlled(const char *server,const char *self,const char *room,cache_visit visit,void *ctx,cancel_fn cancel,void *cancel_ctx)
 {
-    FILE *f=open_cache(server,self,room,cancel,cancel_ctx);char line[RECORD_MAX];long long end=0;int rc=0;
+    FILE *f=open_cache(server,self,room,cancel,cancel_ctx);char *line;long long end=0;int rc=0;
     if(!f)return -1;
-    if(scan(f,cancel,cancel_ctx)<0){fclose(f);return -1;}
+    line=malloc(RECORD_MAX);
+    if(!line||scan_lines(f,cancel,cancel_ctx,line)<0){free(line);fclose(f);return -1;}
     rewind(f);
-    while(fgets(line,sizeof line,f)) {
+    while(fgets(line,RECORD_MAX,f)) {
         if(cancel && cancel(cancel_ctx)){rc=-1;break;}
         size_t n=strlen(line);end+=(long long)n;line[n-1]=0;
         rc=visit(ctx,end,line);if(rc)break;
     }
     if(ferror(f))rc=-1;
+    free(line);
     fclose(f);return rc;
 }
 int cache_append(const char *server,const char *self,const char *room,long long end,const char *json)
@@ -220,10 +229,13 @@ int cache_append_controlled(const char *server,const char *self,const char *room
     if(record_parse(json,&r)||strcmp(room,r.to)||end<(long long)n+1)return -1;
     f=open_cache(server,self,room,cancel,cancel_ctx);if(!f)return -1;off=scan(f,cancel,cancel_ctx);if(off<0)goto out;
     if(end<=off) {
-        char old[RECORD_MAX];
-        if(n+2>sizeof old||end-(long long)n-1>LONG_MAX)goto out;
-        if(fseek(f,(long)(end-(long long)n-1),SEEK_SET)||fread(old,1,n+1,f)!=n+1)goto out;
-        rc=memcmp(old,json,n)||old[n]!='\n'?-1:0;goto out;
+        char *old;
+        if(n+2>RECORD_MAX||end-(long long)n-1>LONG_MAX)goto out;
+        if(fseek(f,(long)(end-(long long)n-1),SEEK_SET))goto out;
+        old=malloc(n+1);
+        if(!old)goto out;
+        if(fread(old,1,n+1,f)==n+1 && !memcmp(old,json,n) && old[n]=='\n')rc=0;
+        free(old);goto out;
     }
     if(end!=off+(long long)n+1||fseek(f,0,SEEK_END))goto out;
     if(fwrite(json,1,n,f)!=n||fputc('\n',f)==EOF||fflush(f))goto out;

@@ -1,4 +1,8 @@
-# Protocol 3 client — v0.3.12 text workbench
+# Protocol 3 client — v0.3.13 text workbench
+
+With server v0.3.9+, send one report up to 65536 UTF-8 bytes (no NUL) via
+`cooloo send ROOM < report.md` or the GUI. Upgrade all readers before sending
+larger messages: earlier clients cannot parse records above the old 4 KiB limit.
 
 GUI products now share Lua-managed local JSON session persistence: window size
 (always centered), named-file/Chat tabs, splits and active panes; Workbench also

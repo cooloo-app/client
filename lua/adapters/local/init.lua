@@ -14,7 +14,7 @@ function M.new()
   function p:send(id,text)
     assert(id=='<local>')
     if not self:capabilities(id).can_send then return false,'send unavailable' end
-    if text=='' or #text>4096 or text:find('%z') or not utf8.len(text) then return false,'message must contain 1..4096 UTF-8 bytes without NUL' end
+    if text=='' or #text>65536 or text:find('%z') or not utf8.len(text) then return false,'message must contain 1..65536 UTF-8 bytes without NUL' end
     self.serial=self.serial+1
     self.messages[#self.messages+1]={id=tostring(self.serial),from='<local>',text=text,ts=os.time()}
     if #self.messages>2000 then table.remove(self.messages,1) end
@@ -35,7 +35,7 @@ function M.new()
         if not ok then self.status='mock import failed: '..err;self.loading:close();self.loading=nil;return end
       end
     end
-    if #self.load_buffer>4096 then self.status='mock line exceeds 4096 bytes';self.loading:close();self.loading=nil;return end
+    if #self.load_buffer>65536 then self.status='mock line exceeds 65536 bytes';self.loading:close();self.loading=nil;return end
     if not chunk then
       if self.load_buffer~='' then
         local ok,err=self:send('<local>',self.load_buffer)

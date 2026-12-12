@@ -62,10 +62,14 @@ with tempfile.TemporaryDirectory(prefix='cooloo-client2-') as tmp:
             second = cli('a', 'read', '--raw', room, '0')
             assert first == second
             # A valid raw message can expand past a single encrypted frame.
-            large = '\t' * 4096
+            large = '\x01' * 65536
+            cli('a', 'send', room, input=large+'x', ok=False)
+            gate(b, f'send {room}', input=large+'x', ok=False)
+            gate(b, f'send {room}', input='界'*21845+'!')
             cli('a', 'send', room, input=large)
             expanded = cli('a', 'read', '--raw', room, '0')
-            assert json.loads(expanded.splitlines()[-1])['content'] == large
+            assert [json.loads(row)['content'] for row in expanded.splitlines()[2:]] == ['界'*21845+'!', large]
+            assert cli('a', 'read', '--raw', room, '0') == expanded
             cache = list((base / 'a' / 'cache').glob(f'*/{a}/rooms/{room}/messages.jsonl'))
             assert len(cache) == 1
             authoritative = data / 'rooms' / room / 'messages.jsonl'

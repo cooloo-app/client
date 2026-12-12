@@ -38,7 +38,7 @@ function M.read(path, decode)
   local messages, offset, buffer, count = {}, 0, '', 0
   local function consume(raw, bytes)
     count = count + 1
-    if #raw > 25088 then error('record too large') end
+    if #raw > 65536 * 6 + 512 then error('record too large') end
     local m = assert(decode(raw), 'invalid canonical message record')
     assert(utf8.len(m.text) and utf8.len(m.from), 'invalid UTF-8 record')
     offset = offset + bytes
@@ -60,7 +60,7 @@ function M.read(path, decode)
         consume(buffer:sub(1, at-1):gsub('\r$', ''), at)
         buffer = buffer:sub(at+1)
       end
-      assert(#buffer <= 25088, 'record too large')
+      assert(#buffer <= 65536 * 6 + 512, 'record too large')
     end
     if #buffer > 0 then consume(buffer, #buffer) end
   end)

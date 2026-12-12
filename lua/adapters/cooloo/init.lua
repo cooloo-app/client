@@ -281,7 +281,7 @@ function M.new()
     if self.sending then return false,'previous send still awaiting acknowledgment' end
     local caps=self:capabilities(id)
     if not caps.can_send then return false,caps.reason or 'send unavailable' end
-    if #text==0 or #text>4096 or text:find('%z') or not utf8.len(text) then return false,'message must contain 1..4096 UTF-8 bytes without NUL' end
+    if #text==0 or #text>65536 or text:find('%z') or not utf8.len(text) then return false,'message must contain 1..65536 UTF-8 bytes without NUL' end
     local root,err=self:directory(id)
     if not root then return false,err end
     local path=root..'/pending-message-v1';local previous,readerr,code=system.read_file(path)

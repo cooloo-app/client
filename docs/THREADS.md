@@ -62,7 +62,7 @@ rendering one exceptionally large externally-created thread still costs time.
 Ctrl+Enter uses the common GUI send boundary. It trims ASCII whitespace
 (space/tab/CR/LF and other Lua `%s` whitespace) from the **start and end** of the
 body. Internal blank lines, code indentation and paragraph spacing are kept;
-the mandatory header separator is reconstructed. The 4096-byte limit includes
+the mandatory header separator is reconstructed. The 65536-byte limit includes
 the header and separator. Whitespace-only messages are rejected. No CLI, SDK or
 server payload normalization is introduced.
 
