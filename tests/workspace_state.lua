@@ -1,5 +1,5 @@
 package.path='lua/editor/?.lua;lua/editor/?/init.lua;lua/?.lua;lua/?/init.lua;'..package.path
-cooloo={renderer=native_renderer,offline=true,time=os.clock,screen=function()return 960,640 end,
+cooloo={settings_vm=assert(native_settings_vm),renderer=native_renderer,offline=true,time=os.clock,screen=function()return 960,640 end,
  poll_event=function()end,clear_ime=function()end,set_ime_rect=function()end,
  clipboard={get=function()return ''end,set=function()end},quit=function()end,
  platform={exedir='.',exefile='',userdir='.',set_fps=function()end,focus=function()return true end,
@@ -56,6 +56,28 @@ table.remove(core.docs)
 disk['/unused/settings.lua']="settings.chat.time_format='%H:%M:%S'"
 assert(command.perform('settings:reload'))
 assert(history.lines[1]=='00:00:00  user\n','settings alone invalidate projection')
+local sync=provider.settings_hooks
+local path='/unused/a/settings.lua'
+core.docs[#core.docs+1]=edited
+assert(sync.busy(path),'dirty settings must delay reconciliation')
+table.remove(core.docs)
+assert(not sync.busy(path))
+sync.result(path,'a','conflict','/unused/a/.cooloo-conflicts/settings.lua.remote.2',2)
+assert(command.perform('settings:resolve-conflict'))
+core.command_view:set_text('Keep local');core.command_view:submit()
+assert(sync.resolve(path,2,disk[path])=='local')
+assert(not sync.resolve(path,3,disk[path]) and not sync.resolve(path,2,'newer edit'))
+disk[path]=[[settings.chat.timezone='custom';settings.chat.custom_time=function(ts,fmt) return 'child '..ts end]]
+sync.result(path,'a','download');workspace.poll({})
+assert(history.lines[1]=='child 0  user\n')
+disk[path]='local huge=string.rep("a", 8000000)'
+sync.result(path,'a','download');workspace.poll({})
+assert(history.lines[1]=='child 0  user\n','VM memory cap must retain last good settings')
+disk[path]='while true do end'
+sync.result(path,'a','download');workspace.poll({})
+assert(history.lines[1]=='child 0  user\n','VM instruction cap')
+disk[path]=nil;sync.result(path,'a','remove');workspace.poll({})
+assert(history.lines[1]==os.date('%H:%M:%S',0)..'  user\n')
 host.snapshot()
 assert(entry.layout.type=='split' and entry.layout.ratio==0.7)
 assert(entry.active_pane[1]=='a' and entry.browser.room_id=='b','browser is independent of active chat')

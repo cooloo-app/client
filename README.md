@@ -407,12 +407,32 @@ choice is saved for that conversation only. Inherit removes the command override
 it does not remove assignments you wrote yourself. History and the derived
 `messages.chat` refresh without changing message timestamps or `messages.jsonl`.
 
-**Settings: Open Global** and **Settings: Open Room** open the corresponding
-local `settings.lua` (creating it if needed). Save edits, then run **Settings:
-Reload** to reload all open chats. The GUI runs the global script separately for
-each conversation, then the room script in the same environment. Each starts
-with local time and `%H:%M`. Use assignments, not `return` statements. Example
-global script:
+There are two scopes: **Identity** and **Room**. Each has a synchronized file
+and an optional device-only override. The GUI evaluates these scripts separately
+for each chat, in this order (later assignments win):
+
+| Command | Relative to the current server and effective identity | Sync |
+|---|---|---|
+| Settings: Open Identity | `settings.lua` | yes |
+| Settings: Open Room | `rooms/<id>/settings.lua` | yes |
+| Settings: Open Identity Local | `settings.local.lua` | no |
+| Settings: Open Room Local | `rooms/<id>/settings.local.lua` | no |
+
+**Chat: Set Timezone** updates the synchronized Room file. Local overrides can
+still change the displayed time. `local` always means the device's own time zone.
+Save manual edits, then run **Settings: Reload** to apply them to all open chats.
+A downloaded change automatically refreshes affected chats. Sync is private to
+the same effective identity, not shared with room members. Only put trusted code
+in these files: other devices and the server can supply settings that run here.
+
+**Upgrading:** the old `<config-root>/settings.lua` is no longer loaded and is
+not uploaded or deleted. Copy its contents into **Open Identity** to sync it or
+**Open Identity Local** to keep it private to this device. Existing room
+`settings.lua` files now sync; move private overrides into `settings.local.lua`
+before connecting. There is no device-wide settings script.
+
+Defaults are local time and `%H:%M`. Use assignments, not `return` statements.
+Example Identity script:
 
 ```lua
 if room.name == 'server-log' then
@@ -429,8 +449,9 @@ end
 A room script can set `settings.chat.timezone = 'custom'` (or `'local'` or
 `'utc'`). The command writes only a trailing `COOLOO MANAGED SETTINGS` block;
 keep hand-written code above it. Save unsaved room edits before switching.
-Settings are local, not synced. Only use trusted Lua; see the
-[execution and error rules](docs/README.md#chat-settings).
+**Settings: Sync Status** lists detected conflicts. Review the remote copy in
+`.cooloo-conflicts/` before choosing **Settings: Resolve Conflict** → Keep local
+or Keep remote. See [sync and execution rules](docs/README.md#chat-settings).
 
 ## Local files
 
@@ -441,12 +462,15 @@ Default root: `~/.cooloo` (Windows HOME, otherwise USERPROFILE).
 identity                         # private key
 known_servers                    # TOFU fingerprints
 config                           # GUI/window/server settings
-settings.lua                     # optional global chat settings
-cache/<server-fingerprint>/<own-public-id>/rooms/<destination-id>/
+cache/<server-fingerprint>/<effective-identity>/
+  settings.lua                   # synchronized Identity settings
+  settings.local.lua             # device-only Identity overrides
+  rooms/<destination-id>/
     .meta                        # server's canonical metadata snapshot
     messages.jsonl               # server's original JSONL bytes
     draft.txt                    # Workbench autosaved draft (effective identity)
-    settings.lua                 # optional conversation overrides
+    settings.lua                 # synchronized Room settings
+    settings.local.lua           # device-only Room overrides
 ```
 
 Cache writes reject gaps or conflicting duplicates. Full history is synchronized

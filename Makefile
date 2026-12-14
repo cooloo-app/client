@@ -38,7 +38,7 @@ CLI_SRC := src/cli/main.c src/cli/win_console.c src/cli/cli.c src/cli/machine.c
 CORE_SRC  := $(CLI_SRC) $(CLIENT_SRC)
 RUNTIME_SRC := src/runtime/runner.c src/runtime/process.c
 TEXT_GUI_SRC := src/platform/gui.c src/platform/font.c src/platform/renderer.c src/platform/rencache.c src/platform/luabind.c src/platform/api/api.c src/platform/api/file.c src/platform/api/renderer.c src/platform/api/renderer_font.c
-GUI_SRC   := $(TEXT_GUI_SRC) $(RUNTIME_SRC)
+GUI_SRC   := $(TEXT_GUI_SRC) $(RUNTIME_SRC) src/platform/settings_vm.c
 EMBED_SRC := $(GENERATED)/embedded_workbench.c $(GENERATED)/embedded_fonts.c
 EDITOR_SRC := src/apps/editor/main.c $(TEXT_GUI_SRC) $(LUA_SRC) $(GENERATED)/embedded_editor.c $(GENERATED)/embedded_fonts.c
 WORKBENCH_CLI_SRC := src/apps/workbench/main.c src/client/record.c src/runtime/runner.c $(LUA_SRC) $(GENERATED)/embedded_workbench_cli.c
@@ -158,8 +158,9 @@ test-workbench: cooloo-cli $(BUILD)/lua-runner $(BUILD)/renderer-test $(BUILD)/r
 	$(BUILD)/runtime-test $(BUILD)/lua-runner tests/runtime.lua
 	python3 tests/workbench_integration.py
 	python3 tests/refresh_integration.py
+	python3 tests/settings_integration.py
 
-RENDERER_TEST_SRC := tests/renderer_test.c $(filter-out src/apps/editor/main.c,$(EDITOR_SRC))
+RENDERER_TEST_SRC := tests/renderer_test.c src/platform/settings_vm.c $(filter-out src/apps/editor/main.c,$(EDITOR_SRC))
 $(BUILD)/renderer-test: $(RENDERER_TEST_SRC) $(HEADERS) $(GUI_HEADERS) $(SDL_LINUX)/libSDL3.a
 	$(CC) $(CFLAGS) -DCOOLOO_EDITOR_ONLY -DLUA_USE_POSIX -Isrc $(SDL_MAC_INC) -o $@ $(RENDERER_TEST_SRC) $(SDL_LINUX)/libSDL3.a -lm -ldl -lpthread
 

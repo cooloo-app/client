@@ -195,7 +195,7 @@ function M.install(provider)
   local function prompt(title,fn) core.command_view:enter(title,function(text) fn(text) end) end
   require('plugins.workspace.chatcommands').install(function(direction) navigation:split(direction) end)
   if provider.settings_root then
-    require('plugins.workspace.settingscommands').install(settings,workspace,active_room,open_file)
+    require('plugins.workspace.settingscommands').install(settings,workspace,active_room,open_file,provider)
   end
   command.add(function()
     local id=active_room()

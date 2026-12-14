@@ -248,10 +248,28 @@ or OS sandbox is introduced.
 
 ## Chat settings
 
-The GUI evaluates `<config-root>/settings.lua` then `<conversation>/settings.lua`
-for each opened chat. Neither the file browser binding nor the synced `config/`
-and `scripts/` directories are settings sources. The CLI does not load these
-scripts. See [examples and commands](../README.md#chat-settings).
+Under `<config-root>/cache/<server-fingerprint>/<effective-identity>/`, each
+chat evaluates Identity `settings.lua`, Room `rooms/<id>/settings.lua`, then
+Identity and Room `settings.local.lua` in that order. The CLI, legacy root
+settings file, arbitrary file browser bindings and synced `config/` and `scripts/`
+folders do not participate. See [examples and upgrade steps](../README.md#chat-settings).
+
+The GUI polls the Native File API with `AS` and the `self` scope. Fixed paths
+`settings.lua` and `rooms/<id>/settings.lua` use FREAD and revision-checked
+FBEGIN/FCHUNK/FCOMMIT or FDELETE. No directory listing is needed for these
+known paths. Only the effective identity's other devices receive them. This
+includes mirror logins using that identity. The adapter rotates through eligible
+cached conversations, interleaving settings with read-state and folder sessions.
+Sync is eventual; it requires a server supporting the chunked file commands.
+
+Each scope stores an exact-byte baseline in `.cooloo-sync/`. The client skips a
+file with unsaved edits. Clean editor views refresh on download or deletion.
+Divergent changes preserve the working copy and save the incoming revision or
+deletion notice under `.cooloo-conflicts/` **without activating it**. Review the
+versions, edit and save a merged working copy if desired, then select Keep local
+or Keep remote. The next poll checks both the chosen revision and local bytes;
+a changed conflict requires a new decision. Keeping remote archives a displaced
+local edit. Never put secrets in synchronized settings.
 
 - `room.id` is the destination ID. `room.name` is the listed nickname or ID;
   `room.kind` is nil until metadata arrives. A changed nickname or kind triggers
@@ -259,14 +277,16 @@ scripts. See [examples and commands](../README.md#chat-settings).
 - Each environment provides read-only room fields, mutable `settings`, basic
   iteration, conversion and assertion functions, `math` (without random state),
   `string`, `table`, `utf8` and `os.date/time/difftime`. No `require`, file,
-  network or process API is supplied. The Lua instruction limit guards against
-  loops, **not** memory exhaustion or time spent in native functions.
+  network or process API is supplied to settings scripts. The GUI evaluates text
+  only in a separate Lua state (4 MiB allocator budget, 100,000 Lua instructions
+  per evaluation or custom timestamp). This is not OS isolation or a wall-clock
+  timeout on native functions. Trust the server and devices using this identity.
 - `settings.chat.time_format` is an `os.date` format without a leading `!`.
   `custom_time(ts, format)` must return a nonempty single-line UTF-8 label
   (max 256 bytes). Keep it fast and deterministic: it runs per message, and
   selecting Custom tests it with the current timestamp before saving.
 - Missing files inherit silently. A failed reload keeps the last good settings;
-  first load falls back to the valid global layer or defaults. A failing time
+  first load falls back to the longest valid layer prefix or defaults. A failing time
   formatter reports once and falls back to local `%H:%M` until re-evaluation.
   A malformed managed block or failed write prevents the command from applying.
 

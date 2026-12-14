@@ -84,11 +84,22 @@ function M.new(fs,root,prefix)
     for _,dir in ipairs{'scripts','config'} do walk(dir,0,false);walk('.cooloo-sync/'..dir,0,true) end
     return found
   end
-  function s:reconcile(path,remote,rev)
-    if not valid(path) or #prefix+#path>120 then error('invalid sync path') end
+  function s:reconcile(path,remote,rev,settings,resolve)
+    if settings then assert(path=='settings.lua')
+    elseif not valid(path) or #prefix+#path>120 then error('invalid sync path') end
     local current=read(path);local base=self:baseline(path)
     local action=M.plan(base,current,remote,rev)
+    local choice=settings and action=='conflict' and resolve and resolve(rev,current)
+    if choice=='local' then action=current and 'upload' or 'delete' end
     if action=='upload' or action=='delete' then return action,current end
+    if settings and action=='conflict' and choice~='remote' then
+      -- Never activate a conflicting script. Keep the live local file and
+      -- ancestor untouched until the user explicitly resolves the divergence.
+      local saved='.cooloo-conflicts/settings.lua.remote.'..rev..(remote==nil and '.deleted' or '')
+      local bytes=remote or 'Remote settings were deleted.\n'
+      if read(saved)~=bytes then write(saved,bytes) end
+      return action,full(saved)
+    end
     if action=='conflict' then
       -- Preserve the local edit outside the watched namespace before replacing.
       if current then
@@ -102,7 +113,10 @@ function M.new(fs,root,prefix)
       if remote~=nil then write(path,remote)
       elseif current~=nil then assert(fs.remove_file(full(path))) end
     end
-    self:remember(path,rev,remote)
+    if not settings or (rev>0 and (not base or base.revision~=rev or action~='adopt')) then
+      self:remember(path,rev,remote)
+    end
+    if choice=='remote' then return remote and 'download' or 'remove' end
     return action
   end
   return s

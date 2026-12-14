@@ -37,6 +37,8 @@ int main(int argc,char **argv) {
     if(!w)return 1;
     ren_init(w);if(font_init(cooloo_embedded_font,cooloo_embedded_font_len))return 1;
     lua_State *L=luaL_newstate();luaL_openlibs(L);
+    extern int cooloo_settings_vm(lua_State *);
+    lua_register(L,"native_settings_vm",cooloo_settings_vm);
     luaopen_renderer(L);lua_setglobal(L,"native_renderer");
     lua_newtable(L);platform_register(L);lua_getfield(L,-1,"platform");lua_setglobal(L,"native_platform");lua_pop(L,1);
     lua_pushcfunction(L,pixel);lua_setglobal(L,"pixel");

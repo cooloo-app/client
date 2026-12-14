@@ -4,6 +4,7 @@ local chat=require 'client.chat'
 local ReadState=require 'workbench.readstate'
 local FileSync=require 'workbench.filesync'
 local FolderSession=require 'workbench.folder_session'
+local SettingsSession=require 'workbench.settings_session'
 local M={}
 function M.new()
   local p={status='connecting',trust={},jobs={},blocked={},deferred={},subscriptions={},epoch=0,
@@ -115,30 +116,37 @@ function M.new()
       return {server_fp=fp,identity_id=identity},chat.rooms_loaded==true
     end
   end
+  local function valid(value) return type(value)=='string' and #value==64 and value:match('^[0-9a-f]+$') end
   function p:directory(id)
     local r=chat.rooms[id]
     local server=r and r.server_fp or (chat.ctrl_up and cooloo.net.fp(chat.ctrl))
     local identity=chat.identity()
-    local function valid(value) return type(value)=='string' and #value==64 and value:match('^[0-9a-f]+$') end
     if not valid(server) or not valid(identity) or not valid(id) then
       return nil,'Waiting for authenticated conversation directory'
     end
-    local base,err=self:settings_root()
-    if not base then return nil,err end
-    return base..'/cache/'..server..'/'..identity..'/rooms/'..id
+    local root,err=self:settings_root(server)
+    if not root then return nil,err end
+    return root..'/rooms/'..id
   end
   function p:settings_context(id)
     local room=chat.rooms[id]
     return room and room.nickname or id,room and room.kind
   end
-  function p:settings_root()
+  function p:settings_root(server)
+    local identity=chat.identity()
+    if not server then
+      local context=self:state_context()
+      if context then self.settings_server=context.server_fp end
+      server=self.settings_server
+    end
+    if not valid(server) or not valid(identity) then return nil,'Waiting for authenticated identity' end
     local base=os.getenv('COOLOO_CONFIG')
     if not base or base=='' then
       local home=os.getenv('HOME') or (package.config:sub(1,1)=='\\' and os.getenv('USERPROFILE'))
       if not home then return nil,'Configuration directory unavailable' end
       base=home..'/.cooloo'
     end
-    return (base:gsub('[/\\]+$',''))
+    return base:gsub('[/\\]+$','')..'/cache/'..server..'/'..identity
   end
   function p:prepare_directory(id)
     local root=self:directory(id)
@@ -369,7 +377,18 @@ function M.new()
       if s.folder then s.deadline=p.clock()+30;s.folder:line(line);return true end
       if s.phase=='as' then
         if line=='OK' then
-          if s.folders then
+          if s.settings then
+            local root=p:settings_root()
+            if root~=s.settings or chat.identity()~=s.identity or not chat.identity_confirmed then
+              sync_close('Settings identity changed');return true
+            end
+            local ok,err=system.make_dir(root)
+            if not ok then sync_close(err);return true end
+            s.folder=SettingsSession.new(system,root,s.settings_room,
+              function(bytes) s.deadline=p.clock()+30;return cooloo.net.send(s.conn,bytes) end,
+              function(err) sync_close(err) end,p.settings_hooks)
+            s.folder:start()
+          elseif s.folders then
             s.folder=FolderSession.new(system,p:directory(s.room.name),s.room.name,
               function(bytes) s.deadline=p.clock()+30;return cooloo.net.send(s.conn,bytes) end,
               function(err) sync_close(err) end)
@@ -415,7 +434,35 @@ function M.new()
     p.sync_at=now+1
     local ids={}
     for id,r in pairs(chat.rooms) do if r.read_state and not r.loading_state and not r.denied then ids[#ids+1]=id end end
-    table.sort(ids);if #ids==0 then return end
+    table.sort(ids)
+    -- Reserve alternating slots for read-state/folders. Settings can also
+    -- synchronize an identity with no readable rooms or a send-only chat.
+    if p.settings_hooks and chat.identity_confirmed and now>=(p.settings_at or 0) and not p.settings_yield then
+      local root=p:settings_root()
+      if not root then return end
+      local first,room
+      for id,r in pairs(chat.rooms) do
+        if valid(id) and (r.read_state or p.subscriptions[id]) then
+          if not first or id<first then first=id end
+          if id>(p.settings_last or '') and (not room or id<room) then room=id end
+        end
+      end
+      room=room or first
+      p.settings_last=room
+      if room then
+        local dir=root..'/rooms/'..room
+        local info=system.get_file_info(dir)
+        if not info or info.type~='dir' or p:directory(room)~=dir then room=nil end
+      end
+      local c=cooloo.net.connect(chat.host,chat.port)
+      if not c then return end
+      p.settings_at=now+3;p.settings_yield=#ids>0
+      p.file_sync={conn=c,settings=root,settings_room=room,identity=chat.identity(),
+        server=cooloo.net.fp(chat.ctrl),deadline=now+20,phase='connecting'}
+      return
+    end
+    p.settings_yield=nil
+    if #ids==0 then return end
     local id=ids[1]
     for _,v in ipairs(ids) do if v>(p.sync_last or '') then id=v;break end end
     p.sync_last=id
@@ -587,6 +634,7 @@ function M.new()
   local function reset()
     threadcache:reset()
     sync_close();p.sync_disabled=nil;p.sync_at=nil;p.sync_last=nil;p.sync_status=nil
+    p.settings_server=nil;p.settings_at=nil;p.settings_last=nil;p.settings_yield=nil
     if p.sending then finish(p.sending.phase=='sent' and 'unknown' or 'rejected','connection reset') end
     p.epoch=p.epoch+1;p.jobs={};p.blocked={};p.deferred={};p.trust={};p.health={};p.permissions={};p.history_status=nil
     p.sent_refresh_at=nil

@@ -2,17 +2,36 @@ local Settings=require 'workbench.settings'
 local M={}
 function M.new(provider,fs,report)
   local self={entries={}}
-  function self:path(id)
+  function self:path(id,local_only)
     local root,err
     if id then root,err=provider:directory(id)
     else root,err=provider:settings_root() end
     assert(root,err)
-    return root..'/settings.lua'
+    return root..(local_only and '/settings.local.lua' or '/settings.lua')
   end
   local function read(path)
+    if fs.get_file_info then
+      local info=fs.get_file_info(path)
+      if info then
+        assert(info.type=='file' and info.size<=1024*1024,'Invalid settings file: '..path)
+        local resolved=assert(fs.resolve_path(path))
+        local function norm(p)
+          if package.config:sub(1,1)=='\\' then return p:gsub('\\','/'):lower() end
+          return p
+        end
+        assert(norm(resolved)==norm(path),'Refusing linked settings: '..path)
+      end
+    end
     local text,err,code=fs.read_file(path)
     if not text and code~=2 then error(path..': '..tostring(err),0) end
     return {path=path,text=text or ''}
+  end
+  local function load_layers(id,layers)
+    if not provider.settings_root then return end
+    for _,local_only in ipairs{false,true} do
+      layers[#layers+1]=read(self:path(nil,local_only))
+      layers[#layers+1]=read(self:path(id,local_only))
+    end
   end
   local function context(id)
     if provider.settings_context then
@@ -33,14 +52,10 @@ function M.new(provider,fs,report)
     return entry
   end
   function self:reload(id)
-    local room=context(id)
-    local global,personal
+    local room,layers=context(id),{}
     local ok,value=pcall(function()
-      if provider.settings_root then
-        global=read(self:path())
-        personal=read(self:path(id))
-      end
-      return Settings.evaluate(room,global,personal)
+      load_layers(id,layers)
+      return Settings.evaluate(room,layers)
     end)
     if ok then return install(room,value),true end
     report(id..': '..tostring(value))
@@ -48,13 +63,14 @@ function M.new(provider,fs,report)
       self.entries[id].room=room
       return self.entries[id],false
     end
-    -- A broken room script may already have mutated its environment.
-    local valid,upper=pcall(Settings.evaluate,room,global)
-    return install(room,valid and upper or Settings.evaluate(room)),false
+    -- Retry shorter prefixes in fresh environments; never keep partial mutations.
+    for i=#layers,0,-1 do
+      local valid,upper=pcall(Settings.evaluate,room,layers,i)
+      if valid then return install(room,upper),false end
+    end
   end
   function self:get(id)
     local entry=self.entries[id]
-    -- METAFILE can arrive after the first projection. No disk I/O on stable frames.
     if entry and provider.settings_context then
       local name,kind=provider:settings_context(id)
       if name~=entry.room.name or kind~=entry.room.kind then return self:reload(id) end
@@ -62,12 +78,15 @@ function M.new(provider,fs,report)
     return entry or self:reload(id)
   end
   function self:set_timezone(id,mode)
-    local global,personal=read(self:path()),read(self:path(id))
-    local room=context(id)
+    local layers,room={},context(id)
+    load_layers(id,layers)
+    local personal=layers[2]
     local candidate={path=personal.path,text=Settings.override(personal.text,mode)}
-    local settings=Settings.evaluate(room,global,candidate)
-    if mode~='inherit' then assert(settings.chat.timezone==mode,'managed timezone not applied') end
-    if mode=='custom' then Settings.check_custom(settings.chat) end
+    layers[2]=candidate
+    local shared=Settings.evaluate(room,layers,2)
+    if mode~='inherit' then assert(shared.chat.timezone==mode,'managed timezone not applied') end
+    if mode=='custom' then Settings.check_custom(shared.chat) end
+    local settings=Settings.evaluate(room,layers)
     if candidate.text~=personal.text then assert(fs.write_file(personal.path,candidate.text)) end
     return install(room,settings)
   end

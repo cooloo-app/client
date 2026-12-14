@@ -47,6 +47,22 @@ assert(files['/room/config/a']==nil and f:baseline('config/a').deleted)
 assert(f:scan()['config/a'],'deleted baseline must participate in reconciliation')
 files['/room/config/a']='recreate'
 assert(f:reconcile('config/a',nil,3)=='upload')
+-- Settings have a dedicated fixed path and never activate a conflicted file.
+local settings='/room/settings.lua'
+assert(not Folder.valid('settings.lua') and not Folder.valid('settings.local.lua'))
+assert(not pcall(f.reconcile,f,'settings.local.lua','bad',1,true))
+assert(f:reconcile('settings.lua','base',1,true)=='download')
+files[settings]='my edits'
+local action,saved=f:reconcile('settings.lua','remote edits',2,true)
+assert(action=='conflict' and files[settings]=='my edits' and files[saved]=='remote edits')
+assert(f:baseline('settings.lua').revision==1)
+assert(f:reconcile('settings.lua','remote edits',2,true,function() return 'local' end)=='upload')
+assert(f:reconcile('settings.lua','remote edits',2,true,function() return 'remote' end)=='download')
+assert(files[settings]=='remote edits' and files['/room/.cooloo-conflicts/settings.lua.2']=='my edits')
+files[settings]='edit again'
+assert(f:reconcile('settings.lua',nil,3,true)=='conflict' and files[settings]=='edit again')
+assert(f:reconcile('settings.lua',nil,3,true,function()return 'remote' end)=='remove')
+assert(files[settings]==nil and f:baseline('settings.lua').deleted)
 local sent,result,err={},nil,nil
 local session=Session.new(function(s)sent[#sent+1]=s;return true end,function(r,e)result=r;err=e end)
 local payload=string.rep('a\0\n',349525)..'x'

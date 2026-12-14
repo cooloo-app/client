@@ -1,27 +1,14 @@
 -- Each evaluation owns its environment, including closures and library tables.
 local M={}
-local function copy(t)
-  local out={}
-  for k,v in pairs(t) do out[k]=v end
-  return out
-end
-
--- Bound Lua loops, including callbacks run during history projection. This is
--- not a memory or wall-clock sandbox; only local user files may be loaded.
+local runtime=require 'workbench.settings_runtime'
+-- Headless tests have no native VM. The GUI also bounds the child VM itself.
 local function run(fn,...)
   local hook,mask,count=debug.gethook()
   debug.sethook(function() error('settings instruction limit exceeded',0) end,'',100000)
-  local ok,result=pcall(fn,...)
+  local ok,a,b,c=pcall(fn,...)
   debug.sethook(hook,mask,count)
-  if not ok then error(result,0) end
-  return result
-end
-
-local function execute(layer,env)
-  if not layer then return end
-  local chunk,err=load(layer.text,'@'..layer.path,'t',env)
-  if not chunk then error(err,0) end
-  run(chunk)
+  if not ok then error(a,0) end
+  return a,b,c
 end
 
 local function label(s)
@@ -30,35 +17,23 @@ local function label(s)
   return s
 end
 
-local function validate(settings)
-  local chat=settings.chat
-  assert(type(chat)=='table','expected settings.chat table')
-  local mode,format=chat.timezone,chat.time_format
-  assert(mode=='local' or mode=='utc' or mode=='custom','invalid chat.timezone')
-  assert(type(format)=='string' and #format<=128 and not format:match('^!') and not format:find('%z'),
-    'invalid chat.time_format')
-  label(os.date(format,0))
-  assert(chat.custom_time==nil or type(chat.custom_time)=='function','expected chat.custom_time function')
-  assert(mode~='custom' or chat.custom_time,'define settings.chat.custom_time first')
-end
-
-function M.evaluate(room,global,personal)
-  local settings={chat={timezone='local',time_format='%H:%M'}}
-  local env={settings=settings,room=setmetatable({}, {__index=room,
-    __newindex=function() error('room is read-only') end}),
-    string=copy(string),table=copy(table),utf8=copy(utf8),math=copy(math),
-    os={date=os.date,time=os.time,difftime=os.difftime},
-    pairs=pairs,ipairs=ipairs,next=next,type=type,tonumber=tonumber,tostring=tostring,
-    assert=assert,error=error,select=select}
-  env.math.randomseed=nil;env.math.random=nil
-  for _,layer in ipairs({global or false,personal or false}) do
-    if layer then
-      execute(layer,env)
-      assert(env.settings==settings,'modify settings fields instead of replacing settings')
-      validate(settings)
+function M.evaluate(room,layers,limit)
+  local args={}
+  for i=1,limit or #layers do
+    local layer=layers[i]
+    if layer.text~='' then
+      args[#args+1]=layer.path;args[#args+1]=layer.text
     end
   end
-  return settings
+  local mode,fmt,custom='local','%H:%M'
+  if #args>0 then
+    if cooloo and cooloo.settings_vm then
+      mode,fmt,custom=cooloo.settings_vm(runtime,room.id,room.name,room.kind,table.unpack(args))
+    else
+      mode,fmt,custom=run(assert(load(runtime)),room.id,room.name,room.kind,table.unpack(args))
+    end
+  end
+  return {chat={timezone=mode,time_format=fmt,custom_time=custom}}
 end
 
 function M.check_custom(chat)

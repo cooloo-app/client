@@ -574,6 +574,8 @@ static int l_cache_append(lua_State *l)
     return 1;
 }
 
+extern int cooloo_settings_vm(lua_State *L);
+
 static int l_server(lua_State *l)
 {
     char host[256];
@@ -608,6 +610,7 @@ static void register_api(void)
         { "cache_meta", l_cache_meta },
         { "cache_append", l_cache_append },
         { "server", l_server },
+        { "settings_vm", cooloo_settings_vm },
 #endif
         { "quit", l_quit },
         { "log", l_log },

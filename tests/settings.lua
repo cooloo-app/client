@@ -26,6 +26,17 @@ assert(s:set_timezone('a','custom').format_time(0)=='08:00:00')
 assert(files[a]:sub(1,#user)==user and new():get('a').format_time(0)=='08:00:00')
 assert(s:set_timezone('a','local').format_time(0)==os.date('%H:%M:%S',0))
 assert(s:set_timezone('a','inherit').format_time(0)=='00:00:00' and files[a]==user)
+local il,rl=s:path(nil,true),s:path('a',true)
+assert(il=='/root/settings.local.lua' and rl=='/rooms/a/settings.local.lua')
+files[il]="settings.chat.time_format='identity-local'"
+files[rl]="settings.chat.time_format='room-local'; settings.chat.timezone='local'"
+assert(s:set_timezone('a','utc').format_time(0)=='room-local')
+assert(files[a]:find('"utc"') and s:get('a').settings.chat.timezone=='local')
+assert(new():get('b').format_time(0)=='identity-local')
+files[rl]=nil
+assert(s:reload('a').format_time(0)=='identity-local')
+files[il]=nil
+assert(s:set_timezone('a','inherit').format_time(0)=='00:00:00' and files[a]==user)
 assert(not pcall(s.set_timezone,s,'b','custom') and not files['/rooms/b/settings.lua'])
 local kind
 provider.settings_context=function(_,id) return id=='a' and 'dev' or id,kind end
