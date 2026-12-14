@@ -1,4 +1,4 @@
-# cooloo client 0.3.13 artifacts
+# cooloo client 0.3.14 artifacts
 
 Generated from `manifest.json`; edit the build inputs/report, not this file.
 
@@ -14,14 +14,14 @@ not notarized, and tracked by Git LFS. No Linux GUI artifact is published.
 
 | File | Source commit | Build date | Bytes |
 |---|---|---|---|
-| `cooloo-darwin-arm64` | `b56d131e28c846bdbbf2ca05096b9f9a9fa70625` | 2026-12-14 | 2977528 |
-| `cooloo-windows-x86_64.exe` | `b56d131e28c846bdbbf2ca05096b9f9a9fa70625` | 2026-12-14 | 5216098 |
-| `cooloo-text-darwin-arm64` | `b56d131e28c846bdbbf2ca05096b9f9a9fa70625` | 2026-12-14 | 2684408 |
-| `cooloo-text-windows-x86_64.exe` | `b56d131e28c846bdbbf2ca05096b9f9a9fa70625` | 2026-12-14 | 4850527 |
-| `cooloo-workbench-darwin-arm64` | `b56d131e28c846bdbbf2ca05096b9f9a9fa70625` | 2026-12-14 | 331856 |
-| `cooloo-workbench-windows-x86_64.exe` | `b56d131e28c846bdbbf2ca05096b9f9a9fa70625` | 2026-12-14 | 671296 |
-| `cooloo-cli-darwin-arm64` | `b56d131e28c846bdbbf2ca05096b9f9a9fa70625` | 2026-12-14 | 161944 |
-| `cooloo-cli-windows-x86_64.exe` | `b56d131e28c846bdbbf2ca05096b9f9a9fa70625` | 2026-12-14 | 608283 |
+| `cooloo-darwin-arm64` | `eb5ba80673da95d3062d67e244754a50389125f6` | 2026-12-14 | 2977528 |
+| `cooloo-windows-x86_64.exe` | `eb5ba80673da95d3062d67e244754a50389125f6` | 2026-12-14 | 5216098 |
+| `cooloo-text-darwin-arm64` | `eb5ba80673da95d3062d67e244754a50389125f6` | 2026-12-14 | 2684408 |
+| `cooloo-text-windows-x86_64.exe` | `eb5ba80673da95d3062d67e244754a50389125f6` | 2026-12-14 | 4850527 |
+| `cooloo-workbench-darwin-arm64` | `eb5ba80673da95d3062d67e244754a50389125f6` | 2026-12-14 | 331856 |
+| `cooloo-workbench-windows-x86_64.exe` | `eb5ba80673da95d3062d67e244754a50389125f6` | 2026-12-14 | 671296 |
+| `cooloo-cli-darwin-arm64` | `eb5ba80673da95d3062d67e244754a50389125f6` | 2026-12-14 | 161944 |
+| `cooloo-cli-windows-x86_64.exe` | `eb5ba80673da95d3062d67e244754a50389125f6` | 2026-12-14 | 608283 |
 
 All artifacts use the same source revision.
 
