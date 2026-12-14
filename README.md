@@ -1,4 +1,4 @@
-# Protocol 3 client — v0.3.13 text workbench
+# Protocol 3 client — v0.3.14 text workbench
 
 With server v0.3.9+, send one report up to 65536 UTF-8 bytes (no NUL) via
 `cooloo send ROOM < report.md` or the GUI. Upgrade all readers before sending
