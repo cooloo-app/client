@@ -9,7 +9,8 @@ function M.install(provider)
   local tree=require 'plugins.workspace.tree'
   local storage=require('plugins.workspace.drafts').new(provider,system,function(message) core.error('%s',message) end)
   local transcripts=require('plugins.workspace.transcripts').new(provider,system,function(message) core.error('%s',message) end)
-  local workspace=require('plugins.workspace.model').new(provider,storage,transcripts)
+  local settings=require('plugins.workspace.settings').new(provider,system,function(message) core.error('%s',message) end)
+  local workspace=require('plugins.workspace.model').new(provider,storage,transcripts,settings)
   local files=require('plugins.workspace.files').new(system,provider)
   local chats,file_resources,collapsed={},{},{}
   local browser,last_focus,stamp
@@ -193,6 +194,9 @@ function M.install(provider)
   end
   local function prompt(title,fn) core.command_view:enter(title,function(text) fn(text) end) end
   require('plugins.workspace.chatcommands').install(function(direction) navigation:split(direction) end)
+  if provider.settings_root then
+    require('plugins.workspace.settingscommands').install(settings,workspace,active_room,open_file)
+  end
   command.add(function()
     local id=active_room()
     return id and core.active_view.doc==workspace.drafts[id]

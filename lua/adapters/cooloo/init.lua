@@ -123,13 +123,22 @@ function M.new()
     if not valid(server) or not valid(identity) or not valid(id) then
       return nil,'Waiting for authenticated conversation directory'
     end
+    local base,err=self:settings_root()
+    if not base then return nil,err end
+    return base..'/cache/'..server..'/'..identity..'/rooms/'..id
+  end
+  function p:settings_context(id)
+    local room=chat.rooms[id]
+    return room and room.nickname or id,room and room.kind
+  end
+  function p:settings_root()
     local base=os.getenv('COOLOO_CONFIG')
     if not base or base=='' then
       local home=os.getenv('HOME') or (package.config:sub(1,1)=='\\' and os.getenv('USERPROFILE'))
       if not home then return nil,'Configuration directory unavailable' end
       base=home..'/.cooloo'
     end
-    return base:gsub('[/\\]+$','')..'/cache/'..server..'/'..identity..'/rooms/'..id
+    return (base:gsub('[/\\]+$',''))
   end
   function p:prepare_directory(id)
     local root=self:directory(id)

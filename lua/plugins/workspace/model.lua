@@ -3,9 +3,10 @@ local project = require('workbench.messages').project
 local M = {}
 local Threads=require 'workbench.threads'
 local function text(d) return d:get_text(1, 1, #d.lines, #d.lines[#d.lines]) end
-function M.new(provider,storage,transcripts)
+function M.new(provider,storage,transcripts,settings)
   local self = {provider=provider, documents={}, drafts={}, selected=nil, pending={}, reservations={}, opened={}, view_counts={}}
   function self:reset()
+    if settings then settings.entries={} end
     if transcripts then transcripts:reset() end
     if storage then storage:reset() end
     for id, d in pairs(self.documents) do
@@ -34,6 +35,7 @@ function M.new(provider,storage,transcripts)
   function self:release(id)
     if transcripts then transcripts:flush() end
     self.opened[id]=nil
+    if settings then settings.entries[id]=nil end
     if self.provider.unsubscribe then self.provider:unsubscribe(id) end
     if self.selected==id then self.selected=nil end
   end
@@ -66,9 +68,12 @@ function M.new(provider,storage,transcripts)
       local d=self.documents[id]
       local revision=self.provider.revision and self.provider:revision(id)
       local index=self.provider.thread_index and self.provider:thread_index(id)
-      if not revision or d.provider_revision~=revision or (index and d.thread_index~=index)
+      local config=settings and settings:get(id)
+      if d.settings_entry~=config or not revision or d.provider_revision~=revision or (index and d.thread_index~=index)
         or (index and d.thread_revision~=index.revision) then
-        local projection=project(self.provider:open(id), {source_revision=revision,thread_index=index})
+        local projection=project(self.provider:open(id), {source_revision=revision,thread_index=index,
+          format_time=config and config.format_time,local_time=true})
+        d.settings_entry=config
         d.thread_index=projection.thread_index;d.thread_revision=index and index.revision
         d.chat_decorations=projection.decorations
         d.previous_ranges=d.ranges;d.ranges=projection.ranges

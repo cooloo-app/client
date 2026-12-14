@@ -213,6 +213,7 @@ test-workbench-headless: cooloo-workbench $(BUILD)/lua-runner
 	$(BUILD)/lua-runner --lua-run tests/host_schedule.lua
 	$(BUILD)/lua-runner --lua-run tests/folder_sync.lua
 	$(BUILD)/lua-runner --lua-run tests/workbench_headless.lua
+	$(BUILD)/lua-runner --lua-run tests/settings.lua
 	$(BUILD)/lua-runner --lua-run tests/readstate.lua
 	python3 tests/workbench_cli.py ./cooloo-workbench
 

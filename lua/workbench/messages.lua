@@ -10,7 +10,8 @@ function M.project(messages, options)
     local m=entry.message
     assert(type(m.id)=='string' and not anchors[m.id], 'missing or duplicate message ID')
     assert(type(m.text)=='string' and utf8.len(m.text), 'invalid UTF-8 message')
-    local stamp = assert(os.date(options.local_time and '%H:%M' or '!%H:%M', m.ts or 0))
+    local stamp = options.format_time and options.format_time(m.ts or 0)
+      or assert(os.date(options.local_time and '%H:%M' or '!%H:%M', m.ts or 0))
     local name = (m.from or '?'):gsub('[%c]', ' ')
     local _,body=Threads.parse(m.text)
     if entry.problem then body='['..entry.problem..']\n'..body end

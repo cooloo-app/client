@@ -238,12 +238,39 @@ Client release binaries must be rebuilt before these source features reach deskt
 Workspace and console plugins install their own commands and lifecycle handlers;
 the full composition only selects dependencies and schedules them. Virtual/read-only
 Doc and wrapped View remain editor mechanisms, not message-specific types.
-Message projections use UTC, stable message IDs and logical-line anchors. CLI file
+Message projections use stable message IDs and logical-line anchors. GUI chat
+uses local time by default, while headless rendering stays on UTC. CLI file
 IDs use byte endpoints; source revisions are input byte lengths (not content hashes).
 Projection is not a write-back format. Console session state has no Doc dependency;
 only the plugin creates input/output documents. Third-party Lua editor plugins
 are loaded only by text's explicit composition policy; no hot-unload contract
 or OS sandbox is introduced.
+
+## Chat settings
+
+The GUI evaluates `<config-root>/settings.lua` then `<conversation>/settings.lua`
+for each opened chat. Neither the file browser binding nor the synced `config/`
+and `scripts/` directories are settings sources. The CLI does not load these
+scripts. See [examples and commands](../README.md#chat-settings).
+
+- `room.id` is the destination ID. `room.name` is the listed nickname or ID;
+  `room.kind` is nil until metadata arrives. A changed nickname or kind triggers
+  re-evaluation. Treat these values as data, not code.
+- Each environment provides read-only room fields, mutable `settings`, basic
+  iteration, conversion and assertion functions, `math` (without random state),
+  `string`, `table`, `utf8` and `os.date/time/difftime`. No `require`, file,
+  network or process API is supplied. The Lua instruction limit guards against
+  loops, **not** memory exhaustion or time spent in native functions.
+- `settings.chat.time_format` is an `os.date` format without a leading `!`.
+  `custom_time(ts, format)` must return a nonempty single-line UTF-8 label
+  (max 256 bytes). Keep it fast and deterministic: it runs per message, and
+  selecting Custom tests it with the current timestamp before saving.
+- Missing files inherit silently. A failed reload keeps the last good settings;
+  first load falls back to the valid global layer or defaults. A failing time
+  formatter reports once and falls back to local `%H:%M` until re-evaluation.
+  A malformed managed block or failed write prevents the command from applying.
+
+## Vendor provenance
 
 For vendor provenance see `vendor/lite/README.md` and LICENSE. Lua core is based
 on rxi/lite, not Lite XL. The 16 default plugins and Lite-style Lua extension

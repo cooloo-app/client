@@ -109,8 +109,8 @@ cooloo-workbench --lua-run script.lua
 
 Input uses canonical Protocol 2 records (`ts/from/to/content`), validated by the
 same C decoder as the client. No network/config access is needed. Rendering is a
-read-only projection, not a JSONL round-trip editor. Time labels use UTC in both
-CLI and GUI. JSON output contains `text`, `anchors`, `ranges`, and
+read-only projection, not a JSONL round-trip editor. CLI time labels use UTC.
+GUI chats default to local time; see [chat settings](#chat-settings). JSON output contains `text`, `anchors`, `ranges`, and
 `source_revision`; IDs/revision are source byte endpoints/length for file input,
 not display line numbers. Anchors/ranges use one-based logical lines. Limits:
 10,000 records, 25,088 bytes per input record, 4,096 decoded content bytes.
@@ -399,6 +399,39 @@ An explicit new-endpoint pin takes precedence, including conflicting pins; there
 is no silent trust reset. Fresh installations still require explicit first-use
 trust. Cache keys remain server fingerprint / identity, so history is preserved.
 
+## Chat settings
+
+In a room or private chat, open the command palette (Ctrl+Shift+P) and choose
+**Chat: Set Timezone** → Local (System), UTC, Custom (Lua), or Inherit. The
+choice is saved for that conversation only. Inherit removes the command override;
+it does not remove assignments you wrote yourself. History and the derived
+`messages.chat` refresh without changing message timestamps or `messages.jsonl`.
+
+**Settings: Open Global** and **Settings: Open Room** open the corresponding
+local `settings.lua` (creating it if needed). Save edits, then run **Settings:
+Reload** to reload all open chats. The GUI runs the global script separately for
+each conversation, then the room script in the same environment. Each starts
+with local time and `%H:%M`. Use assignments, not `return` statements. Example
+global script:
+
+```lua
+if room.name == 'server-log' then
+  settings.chat.timezone = 'utc'
+  settings.chat.time_format = '%H:%M:%S'
+end
+
+-- Makes Custom available to every chat. Fixed UTC+8, no DST adjustment.
+settings.chat.custom_time = function(ts, format)
+  return os.date('!' .. format, ts + 8 * 3600)
+end
+```
+
+A room script can set `settings.chat.timezone = 'custom'` (or `'local'` or
+`'utc'`). The command writes only a trailing `COOLOO MANAGED SETTINGS` block;
+keep hand-written code above it. Save unsaved room edits before switching.
+Settings are local, not synced. Only use trusted Lua; see the
+[execution and error rules](docs/README.md#chat-settings).
+
 ## Local files
 
 Default root: `~/.cooloo` (Windows HOME, otherwise USERPROFILE).
@@ -408,10 +441,12 @@ Default root: `~/.cooloo` (Windows HOME, otherwise USERPROFILE).
 identity                         # private key
 known_servers                    # TOFU fingerprints
 config                           # GUI/window/server settings
+settings.lua                     # optional global chat settings
 cache/<server-fingerprint>/<own-public-id>/rooms/<destination-id>/
     .meta                        # server's canonical metadata snapshot
     messages.jsonl               # server's original JSONL bytes
     draft.txt                    # Workbench autosaved draft (effective identity)
+    settings.lua                 # optional conversation overrides
 ```
 
 Cache writes reject gaps or conflicting duplicates. Full history is synchronized
