@@ -32,5 +32,7 @@ for i=4,select('#',...),2 do
 end
 local chat=settings.chat
 local custom,fmt=chat.custom_time,chat.time_format
-return chat.timezone,fmt,chat.timezone=='custom' and function(ts) return custom(ts,fmt) end or nil
+return chat.timezone,fmt,chat.timezone=='custom' and function(ts,calendar)
+  return custom(ts,calendar and '%Y-%m-%d %w' or fmt)
+end or nil
 ]=]

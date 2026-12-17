@@ -37,14 +37,29 @@ function M.evaluate(room,layers,limit)
 end
 
 function M.check_custom(chat)
-  label(run(chat.custom_time,os.time(),chat.time_format))
+  label(run(chat.custom_time,os.time()))
+end
+
+function M.calendar(chat,report)
+  local format='%Y-%m-%d %w'
+  if chat.timezone=='utc' then format='!'..format end
+  local custom=chat.timezone=='custom' and chat.custom_time
+  return function(ts)
+    if custom then
+      local ok,key=pcall(run,custom,ts,true)
+      if ok and type(key)=='string' and key:match('^%d%d%d%d%-%d%d%-%d%d [0-6]$') then return key end
+      custom=nil
+      report('Custom time does not support calendar dates; using local dates')
+    end
+    return os.date(format,ts)
+  end
 end
 
 function M.formatter(chat,report)
   local mode,format,custom=chat.timezone,chat.time_format,chat.custom_time
   if mode=='utc' then format='!'..format end
   local function render(ts)
-    if mode=='custom' then return label(run(custom,ts,format)) end
+    if mode=='custom' then return label(run(custom,ts)) end
     return label(os.date(format,ts))
   end
   local failed=false

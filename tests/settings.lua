@@ -23,6 +23,7 @@ files[a]=user
 assert(s:reload('a').format_time(0)=='00:00:00')
 assert(s:get('b').format_time(0)==os.date('%H:%M',0))
 assert(s:set_timezone('a','custom').format_time(0)=='08:00:00')
+assert(s:get('a').calendar(16*3600)=='1970-01-02 5')
 assert(files[a]:sub(1,#user)==user and new():get('a').format_time(0)=='08:00:00')
 assert(s:set_timezone('a','local').format_time(0)==os.date('%H:%M:%S',0))
 assert(s:set_timezone('a','inherit').format_time(0)=='00:00:00' and files[a]==user)
@@ -62,4 +63,9 @@ assert(fmt(0)==os.date('%H:%M',0) and fmt(1)==os.date('%H:%M',1) and #errors==n+
 local msgs={{id='1',from='name',ts=0,text='body'}}
 assert(project(msgs).text:match('^00:00  name'))
 assert(project(msgs,{format_time=good.format_time}).text:match('^00:00:00  name'))
+local days=project({{id='a',ts=86399,text='a'},{id='b',ts=86400,text='b'},
+  {id='c',ts=86401,text='c'}},{today='1970-01-02 5',calendar=good.calendar})
+assert(days.dates[1] and days.dates[5] and days.anchors.c==9)
+local ny=project(msgs,{today='2027-01-01 5',calendar=function() return '2026-12-31 4' end})
+assert(ny.text:find('yesterday · 2026-12-31 · d4',1,true)==1)
 print('Room settings: layers, overrides, persistence, callbacks and failure recovery OK')

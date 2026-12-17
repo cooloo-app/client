@@ -13,7 +13,13 @@ function History.color(sender)
   return palette[hash%#palette+1]
 end
 local Threads=require 'workbench.threads'
-local function indent(self,line) return (self.doc.chat_decorations or {})[line] and 16 or 0 end
+local function indent(self,line)
+  if self.doc.chat_dates and self.doc.chat_dates[line] then
+    local width=self:get_font():get_width(self.doc.lines[line]:sub(1,-2))
+    return math.max(0,math.floor((self.size.x-width)/2)-style.padding.x)
+  end
+  return (self.doc.chat_decorations or {})[line] and 16 or 0
+end
 function History:layout()
   local old=self.rows and self.rows[math.floor(self.scroll.y/self:get_line_height())+1]
   local anchor=old and Threads.at(self.saved_ranges,old.line,old.line)
@@ -60,8 +66,14 @@ function History:draw()
     local r=self.rows[i]
     local y=oy+(i-1)*lh+style.padding.y
     if y+lh>=self.position.y and y<self.position.y+self.size.y then
-      local x=ox+style.padding.x+indent(self,r.line);local text=self.doc.lines[r.line]
-      if indent(self,r.line)>0 then renderer.draw_rect(x-10,y,1,lh,style.dim) end
+      local inset=indent(self,r.line)
+      local x=ox+style.padding.x+inset;local text=self.doc.lines[r.line]
+      local date=self.doc.chat_dates and self.doc.chat_dates[r.line]
+      if date and inset>8 then
+        local mid=y+math.floor(lh/2)
+        renderer.draw_rect(x-inset,mid,inset-8,1,style.dim)
+        renderer.draw_rect(ox+self.size.x-style.padding.x-inset+8,mid,inset-8,1,style.dim)
+      elseif not date and inset>0 then renderer.draw_rect(x-10,y,1,lh,style.dim) end
       if r.line>=l1 and r.line<=l2 then
         local a=math.max(r.first,r.line==l1 and c1 or r.first)
         local b=math.min(r.last,r.line==l2 and c2 or r.last)
@@ -78,8 +90,10 @@ function History:draw()
             x+font:get_width(text:sub(r.first,a-1)),y,color)
         end
       end
-      if header then
-        segment(r.first,header.first,style.text)
+      if date then
+        segment(r.first,r.last,style.dim)
+      elseif header then
+        segment(r.first,header.first,style.dim)
         segment(header.first,header.last,History.color(header.sender))
       else
         segment(r.first,r.last,style.syntax.normal or style.text)

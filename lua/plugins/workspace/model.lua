@@ -2,6 +2,7 @@ local Doc = require 'core.doc'
 local project = require('workbench.messages').project
 local M = {}
 local Threads=require 'workbench.threads'
+local function local_calendar(ts) return os.date('%Y-%m-%d %w',ts) end
 local function text(d) return d:get_text(1, 1, #d.lines, #d.lines[#d.lines]) end
 function M.new(provider,storage,transcripts,settings)
   local self = {provider=provider, documents={}, drafts={}, selected=nil, pending={}, reservations={}, opened={}, view_counts={}}
@@ -51,6 +52,7 @@ function M.new(provider,storage,transcripts,settings)
     return false
   end
   function self:refresh()
+    local now=os.time()
     for id, pending in pairs(self.pending) do
       local delivery=self.provider:delivery(pending.target or id)
       if delivery and delivery.state~='pending' then
@@ -69,10 +71,16 @@ function M.new(provider,storage,transcripts,settings)
       local revision=self.provider.revision and self.provider:revision(id)
       local index=self.provider.thread_index and self.provider:thread_index(id)
       local config=settings and settings:get(id)
-      if d.settings_entry~=config or not revision or d.provider_revision~=revision or (index and d.thread_index~=index)
+      local calendar=config and config.calendar or local_calendar
+      local today=d.today
+      if d.clock_second~=now or d.settings_entry~=config then
+        today=calendar(now);d.clock_second=now
+      end
+      if today~=d.today or d.settings_entry~=config or not revision or d.provider_revision~=revision or (index and d.thread_index~=index)
         or (index and d.thread_revision~=index.revision) then
         local projection=project(self.provider:open(id), {source_revision=revision,thread_index=index,
-          format_time=config and config.format_time,local_time=true})
+          calendar=calendar,today=today,format_time=config and config.format_time,local_time=true})
+        d.today=today;d.chat_dates=projection.dates
         d.settings_entry=config
         d.thread_index=projection.thread_index;d.thread_revision=index and index.revision
         d.chat_decorations=projection.decorations

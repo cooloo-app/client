@@ -1,4 +1,4 @@
-# Protocol 3 client — v0.3.14 text workbench
+# Protocol 3 client — v0.3.15 text workbench
 
 With server v0.3.9+, send one report up to 65536 UTF-8 bytes (no NUL) via
 `cooloo send ROOM < report.md` or the GUI. Upgrade all readers before sending
@@ -406,6 +406,12 @@ In a room or private chat, open the command palette (Ctrl+Shift+P) and choose
 choice is saved for that conversation only. Inherit removes the command override;
 it does not remove assignments you wrote yourself. History and the derived
 `messages.chat` refresh without changing message timestamps or `messages.jsonl`.
+
+GUI history groups messages by the room's calendar day, for example
+`today · 12-17 · d4` (Monday `d1` through Sunday `d7`). Other years include
+the year. Replies sent on a different day show their date next to the time.
+Custom time callbacks also receive `%Y-%m-%d %w` for calendar dates. If a
+callback ignores that format, dates fall back to local time with a warning.
 
 There are two scopes: **Identity** and **Room**. Each has a synchronized file
 and an optional device-only override. The GUI evaluates these scripts separately

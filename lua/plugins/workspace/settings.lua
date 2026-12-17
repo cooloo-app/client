@@ -45,9 +45,9 @@ function M.new(provider,fs,report)
   end
   local function install(room,settings)
     local id=room.id
-    local entry={room=room,settings=settings,format_time=Settings.formatter(settings.chat,function(err)
-      report(id..': '..err)
-    end)}
+    local function warn(err) report(id..': '..err) end
+    local entry={room=room,settings=settings,format_time=Settings.formatter(settings.chat,warn),
+      calendar=Settings.calendar(settings.chat,warn)}
     self.entries[id]=entry
     return entry
   end

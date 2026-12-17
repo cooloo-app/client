@@ -58,7 +58,8 @@ static int format_time(lua_State *L) {
     lua_Integer ts=luaL_checkinteger(L,1);
     lua_pushvalue(S,1);
     lua_pushinteger(S,ts);
-    call(L,S,1,1);
+    lua_pushboolean(S,lua_toboolean(L,2));
+    call(L,S,2,1);
     size_t len=0;
     const char *label=lua_type(S,-1)==LUA_TSTRING?lua_tolstring(S,-1,&len):NULL;
     if (label && len<=256) lua_pushlstring(L,label,len); else lua_pushnil(L);

@@ -41,6 +41,14 @@ assert(w:send('a'));da:remove(1,1,1,#da.lines[1]);da:text_input('first edited')
 p.deliveries.a.state='sent';w:refresh();assert(da.lines[1]=='first edited\n','retyped same text is a new draft')
 p.messages.a={{id='m',from='peer',text='background',ts=0}};p.revisions.a=1
 w:refresh();assert(ma.projection:find('background',1,true),'background room refresh')
+local clock=os.time
+local midnight=clock{year=2026,month=12,day=7,hour=0,min=0,sec=0}
+p.messages.a[1].ts=midnight-1;p.revisions.a=2
+os.time=function() return midnight-1 end
+w:refresh();assert(ma.lines[1]=='today · 12-06 · d7\n')
+os.time=function() return midnight end
+w:refresh();assert(ma.lines[1]=='yesterday · 12-06 · d7\n' and ma.anchors.m==2)
+os.time=clock
 w:release('a');assert(not p.subscriptions.a and p.subscriptions.b)
 assert(w:has_unsent());local _,reopened=w:select('a');assert(reopened==da)
 w:reset();assert(not w:has_unsent() and not next(p.subscriptions))

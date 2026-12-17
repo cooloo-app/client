@@ -41,12 +41,12 @@ workspace.poll({});assert(chats()==0,'must wait for room listing')
 ready=true;workspace.poll({});assert(chats()==2,'restore valid rooms, skip deleted room')
 assert(core.active_view:is(Chat))
 local history=core.active_view.history.doc
-assert(history.lines[1]==os.date('%H:%M',0)..'  user\n')
+assert(history.chat_dates[1] and history.lines[2]==os.date('%H:%M',0)..'  user\n')
 local command=require 'core.command'
 assert(command.perform('chat:set-timezone'))
 core.command_view:set_text('UTC');core.command_view:submit()
 assert(disk['/unused/a/settings.lua']:find('"utc"') and not disk['/unused/b/settings.lua'])
-assert(history.lines[1]=='00:00  user\n')
+assert(history.lines[1]=='1970-01-01 · d4\n' and history.lines[2]=='00:00  user\n')
 local edited={filename='/unused/a/settings.lua',is_dirty=function() return true end}
 core.docs[#core.docs+1]=edited
 assert(command.perform('chat:set-timezone'))
@@ -55,7 +55,7 @@ assert(disk[edited.filename]:find('"utc"'),'do not overwrite unsaved edits')
 table.remove(core.docs)
 disk['/unused/settings.lua']="settings.chat.time_format='%H:%M:%S'"
 assert(command.perform('settings:reload'))
-assert(history.lines[1]=='00:00:00  user\n','settings alone invalidate projection')
+assert(history.lines[2]=='00:00:00  user\n','settings alone invalidate projection')
 local sync=provider.settings_hooks
 local path='/unused/a/settings.lua'
 core.docs[#core.docs+1]=edited
@@ -67,17 +67,19 @@ assert(command.perform('settings:resolve-conflict'))
 core.command_view:set_text('Keep local');core.command_view:submit()
 assert(sync.resolve(path,2,disk[path])=='local')
 assert(not sync.resolve(path,3,disk[path]) and not sync.resolve(path,2,'newer edit'))
-disk[path]=[[settings.chat.timezone='custom';settings.chat.custom_time=function(ts,fmt) return 'child '..ts end]]
+disk[path]=[[settings.chat.timezone='custom';settings.chat.custom_time=function(ts,fmt)
+  if fmt=='%Y-%m-%d %w' then return os.date('!'..fmt,ts+86400) end
+  return 'child '..ts end]]
 sync.result(path,'a','download');workspace.poll({})
-assert(history.lines[1]=='child 0  user\n')
+assert(history.lines[1]=='1970-01-02 · d5\n' and history.lines[2]=='child 0  user\n')
 disk[path]='local huge=string.rep("a", 8000000)'
 sync.result(path,'a','download');workspace.poll({})
-assert(history.lines[1]=='child 0  user\n','VM memory cap must retain last good settings')
+assert(history.lines[2]=='child 0  user\n','VM memory cap must retain last good settings')
 disk[path]='while true do end'
 sync.result(path,'a','download');workspace.poll({})
-assert(history.lines[1]=='child 0  user\n','VM instruction cap')
+assert(history.lines[2]=='child 0  user\n','VM instruction cap')
 disk[path]=nil;sync.result(path,'a','remove');workspace.poll({})
-assert(history.lines[1]==os.date('%H:%M:%S',0)..'  user\n')
+assert(history.lines[2]==os.date('%H:%M:%S',0)..'  user\n')
 host.snapshot()
 assert(entry.layout.type=='split' and entry.layout.ratio==0.7)
 assert(entry.active_pane[1]=='a' and entry.browser.room_id=='b','browser is independent of active chat')
