@@ -1,4 +1,4 @@
-# cooloo client 0.3.14 artifacts
+# cooloo client 0.3.15 artifacts
 
 Generated from `manifest.json`; edit the build inputs/report, not this file.
 
@@ -14,14 +14,14 @@ not notarized, and tracked by Git LFS. No Linux GUI artifact is published.
 
 | File | Source commit | Build date | Bytes |
 |---|---|---|---|
-| `cooloo-darwin-arm64` | `eb5ba80673da95d3062d67e244754a50389125f6` | 2026-12-14 | 2977528 |
-| `cooloo-windows-x86_64.exe` | `eb5ba80673da95d3062d67e244754a50389125f6` | 2026-12-14 | 5216098 |
-| `cooloo-text-darwin-arm64` | `eb5ba80673da95d3062d67e244754a50389125f6` | 2026-12-14 | 2684408 |
-| `cooloo-text-windows-x86_64.exe` | `eb5ba80673da95d3062d67e244754a50389125f6` | 2026-12-14 | 4850527 |
-| `cooloo-workbench-darwin-arm64` | `eb5ba80673da95d3062d67e244754a50389125f6` | 2026-12-14 | 331856 |
-| `cooloo-workbench-windows-x86_64.exe` | `eb5ba80673da95d3062d67e244754a50389125f6` | 2026-12-14 | 671296 |
-| `cooloo-cli-darwin-arm64` | `eb5ba80673da95d3062d67e244754a50389125f6` | 2026-12-14 | 161944 |
-| `cooloo-cli-windows-x86_64.exe` | `eb5ba80673da95d3062d67e244754a50389125f6` | 2026-12-14 | 608283 |
+| `cooloo-darwin-arm64` | `bcce2b7bd65623a8109f7f5648301f7e192fc797` | 2026-12-17 | 2977528 |
+| `cooloo-windows-x86_64.exe` | `bcce2b7bd65623a8109f7f5648301f7e192fc797` | 2026-12-17 | 5219153 |
+| `cooloo-text-darwin-arm64` | `bcce2b7bd65623a8109f7f5648301f7e192fc797` | 2026-12-17 | 2684408 |
+| `cooloo-text-windows-x86_64.exe` | `bcce2b7bd65623a8109f7f5648301f7e192fc797` | 2026-12-17 | 4850527 |
+| `cooloo-workbench-darwin-arm64` | `bcce2b7bd65623a8109f7f5648301f7e192fc797` | 2026-12-17 | 331856 |
+| `cooloo-workbench-windows-x86_64.exe` | `bcce2b7bd65623a8109f7f5648301f7e192fc797` | 2026-12-17 | 672832 |
+| `cooloo-cli-darwin-arm64` | `bcce2b7bd65623a8109f7f5648301f7e192fc797` | 2026-12-17 | 161944 |
+| `cooloo-cli-windows-x86_64.exe` | `bcce2b7bd65623a8109f7f5648301f7e192fc797` | 2026-12-17 | 608283 |
 
 All artifacts use the same source revision.
 
@@ -31,6 +31,8 @@ GitHub Release or Python publication.
 
 ## Verification
 
-- `cooloo-darwin-arm64`, `cooloo-windows-x86_64.exe`, `cooloo-text-darwin-arm64`, `cooloo-text-windows-x86_64.exe`, `cooloo-workbench-darwin-arm64`, `cooloo-workbench-windows-x86_64.exe`, `cooloo-cli-darwin-arm64`, `cooloo-cli-windows-x86_64.exe`: Isolated make test, headless workbench and provider tests passed; architecture, subsystem and system dependencies checked; macOS GUI, SDL dummy and Windows runtime/desktop tests not run by m106 build.
+- `cooloo-darwin-arm64`, `cooloo-text-darwin-arm64`, `cooloo-text-windows-x86_64.exe`, `cooloo-workbench-darwin-arm64`, `cooloo-workbench-windows-x86_64.exe`, `cooloo-cli-darwin-arm64`, `cooloo-cli-windows-x86_64.exe`: Isolated make test, headless workbench and provider tests passed; architecture, subsystem and system dependencies checked; macOS GUI, SDL dummy and Windows runtime/desktop tests not run by m106 build.
+
+- `cooloo-windows-x86_64.exe`: Isolated make test, headless workbench and provider tests passed; architecture, subsystem and system dependencies checked; macOS GUI, SDL dummy and Windows runtime/desktop tests not run by m106 build. Additionally, Windows local startup and window/icon/console probes passed; visual UX acceptance pending.
 
 Validate with `python3 tools/release_manifest.py`.
