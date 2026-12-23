@@ -202,6 +202,29 @@ assert(p:diagnostics().last_receive==time)
 -- A missed heartbeat closes the stream instead of silently waiting forever.
 time=time+30;p:poll{};event('net_line',ctrl,'ROOM '..R..' renamed');event('net_line',ctrl,'END')
 time=time+60;p:poll{};assert(not conns[c])
+-- End-to-end NameCache: cached message triggers META on poll, INFO updates resolve_name + names_revision + names.v1,
+-- and disconnect while META is in-flight retries after reconnect.
+local P_OTHER=string.rep('e',64)
+sender=P_OTHER
+p:identity(A);event('net_ready',chat.ctrl);event('net_line',chat.ctrl,'ROOM '..R..' room');event('net_line',chat.ctrl,'END')
+local rev0=p:names_revision()
+assert(p:subscribe(R));c=chat.rooms[R].conn;event('net_ready',c)
+local meta_before=requests('META '..P_OTHER..'\n')
+complete(job_serial,{{offset=100,json='cached-from-other'}},100)
+event('net_line',c,'END')
+assert(p:resolve_name(P_OTHER)==P_OTHER)
+p:poll{}
+assert(requests('META '..P_OTHER..'\n')==meta_before+1,'cached sender should trigger META on poll')
+-- Simulate ctrl disconnect while META is in-flight, then reconnect and verify retry.
+cooloo.net.close(chat.ctrl);event('net_closed',chat.ctrl)
+p:reconnect();event('net_ready',chat.ctrl);event('net_line',chat.ctrl,'END')
+p:poll{}
+assert(requests('META '..P_OTHER..'\n')==meta_before+2,'in-flight META should retry after reconnect')
+event('net_line',chat.ctrl,'INFO '..P_OTHER..' user - 000 m101')
+assert(p:resolve_name(P_OTHER)=='m101' and p:names_revision()>rev0)
+p:poll{}
+local saved_names=state_files[p:settings_root()..'/names.v1']
+assert(saved_names and saved_names:find(P_OTHER..' '..tostring(time)..' m101',1,true),'names.v1 persisted')
 p:close();assert(next(conns)==nil)
 io.open=original_open
 print('provider: read/focus/mute/attention, async checkpoint ordering, subscriptions/overflow, stale identity, send ACK/rejection/uncertainty/capabilities passed')

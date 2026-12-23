@@ -70,6 +70,7 @@ function M.new(provider,storage,transcripts,settings)
       local d=self.documents[id]
       local revision=self.provider.revision and self.provider:revision(id)
       local index=self.provider.thread_index and self.provider:thread_index(id)
+      local names_revision=self.provider.names_revision and self.provider:names_revision() or 0
       local config=settings and settings:get(id)
       local calendar=config and config.calendar or local_calendar
       local today=d.today
@@ -77,15 +78,16 @@ function M.new(provider,storage,transcripts,settings)
         today=calendar(now);d.clock_second=now
       end
       if today~=d.today or d.settings_entry~=config or not revision or d.provider_revision~=revision or (index and d.thread_index~=index)
-        or (index and d.thread_revision~=index.revision) then
+        or (index and d.thread_revision~=index.revision) or d.names_revision~=names_revision then
         local projection=project(self.provider:open(id), {source_revision=revision,thread_index=index,
-          calendar=calendar,today=today,format_time=config and config.format_time,local_time=true})
+          calendar=calendar,today=today,format_time=config and config.format_time,local_time=true,
+          resolve_name=self.provider.resolve_name and function(sid) return self.provider:resolve_name(sid) end})
         d.today=today;d.chat_dates=projection.dates
         d.settings_entry=config
         d.thread_index=projection.thread_index;d.thread_revision=index and index.revision
         d.chat_decorations=projection.decorations
         d.previous_ranges=d.ranges;d.ranges=projection.ranges
-        d.provider_revision=revision
+        d.provider_revision=revision;d.names_revision=names_revision
         local headers_changed=false
         local old=d.chat_headers or {}
         for line,header in pairs(projection.headers) do

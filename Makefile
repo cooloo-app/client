@@ -216,6 +216,7 @@ test-workbench-headless: cooloo-workbench $(BUILD)/lua-runner
 	$(BUILD)/lua-runner --lua-run tests/workbench_headless.lua
 	$(BUILD)/lua-runner --lua-run tests/settings.lua
 	$(BUILD)/lua-runner --lua-run tests/readstate.lua
+	$(BUILD)/lua-runner --lua-run tests/namecache.lua
 	python3 tests/workbench_cli.py ./cooloo-workbench
 
 # loopback integration against the sibling server repo's coolood

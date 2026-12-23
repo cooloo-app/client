@@ -163,6 +163,18 @@ function M.ensure_conns()
     if M.rooms_loaded then M.start_follows() end
 end
 
+local function observe_sender(id)
+    if M.observe_sender then
+        M.observe_sender(id)
+        return
+    end
+    if id and not (M.names or {})[id] and M.ctrl_up and M.ctrl then
+        M.names = M.names or {}
+        M.names[id] = id
+        cooloo.net.send(M.ctrl, "META " .. id .. "\n")
+    end
+end
+
 local function add_msg(r, endoff, ts, nick, text, from, message_id)
     if r.ends[endoff] then return end           -- dedupe (backfill overlap)
     r.ends[endoff] = true
@@ -246,6 +258,7 @@ function M.ready_identity(conn, nick)
                 for _,v in ipairs(records) do
                     local msg=cooloo.record(v.json)
                     if msg then
+                        observe_sender(msg.from)
                         add_msg(r,v.offset,msg.ts,(M.names or {})[msg.from] or msg.from,msg.content,msg.from,msg.id)
                     end
                 end
@@ -257,6 +270,7 @@ function M.ready_identity(conn, nick)
         local ok = cooloo.cache_read(r.server_fp, r.self_id, r.name, function(endoff, json)
             local msg = cooloo.record(json)
             if msg then
+                observe_sender(msg.from)
                 add_msg(r, endoff, msg.ts, (M.names or {})[msg.from] or msg.from, msg.content,msg.from,msg.id)
             end
         end)
@@ -305,8 +319,9 @@ function M.on_line(conn, line)
             if not s.room.sent_ends[key] then
                 s.room.sent_ends[key] = true
                 s.room.revision=(s.room.revision or 0)+1
+                observe_sender(msg.from)
                 local added={id=msg.id,endoff=h.endoff, ts=msg.ts, from=msg.from,
-                    nick=msg.from, text=msg.content, to=msg.to, sent=true}
+                    nick=(M.names or {})[msg.from] or msg.from, text=msg.content, to=msg.to, sent=true}
                 table.insert(s.room.buf, added)
                 if M.sent_added then M.sent_added(s.room,added) end
                 table.sort(s.room.buf, function(a,b)
@@ -352,9 +367,13 @@ function M.on_line(conn, line)
         local id, kind, owner, slot, name = line:match("^INFO (%x+) (%S+) (%S+) (%d+) (.+)$")
         if id then
             M.names = M.names or {}; M.names[id] = name
-            for _, r in pairs(M.rooms) do
-                for _, m in ipairs(r.buf) do
-                    if m.from == id then m.nick = name; m.wrap = nil;r.revision=(r.revision or 0)+1 end
+            if M.on_info then
+                M.on_info(id, name)
+            else
+                for _, r in pairs(M.rooms) do
+                    for _, m in ipairs(r.buf) do
+                        if m.from == id then m.nick = name; m.wrap = nil;r.revision=(r.revision or 0)+1 end
+                    end
                 end
             end
             return
@@ -418,12 +437,8 @@ function M.on_line(conn, line)
             cooloo.net.close(conn);M.on_closed(conn,M.status)
             return
         end
-        M.names = M.names or {}
-        if not M.names[msg.from] then
-            M.names[msg.from] = msg.from
-            cooloo.net.send(M.ctrl, "META " .. msg.from .. "\n")
-        end
-        add_msg(r, h.endoff, msg.ts, M.names[msg.from], msg.content,msg.from,msg.id)
+        observe_sender(msg.from)
+        add_msg(r, h.endoff, msg.ts, (M.names or {})[msg.from] or msg.from, msg.content,msg.from,msg.id)
         if r.following and r.name == M.identity() then M.fetch_sent(r) end
         end
         if M.persist then M.persist(r,h.endoff,line,persisted)
@@ -497,6 +512,7 @@ function M.on_closed(conn, reason)
         M.ctrl = nil
         M.ctrl_up = false
         M.rooms_pending=nil
+        if M.on_ctrl_closed then M.on_ctrl_closed() end
         M.status = "disconnected: " .. reason
         M.want_reconnect = true
         return
@@ -561,6 +577,7 @@ function M.close_all()
     M.ctrl_up = false
     M.rooms_pending=nil
     M.registered = false
+    if M.on_ctrl_closed then M.on_ctrl_closed() end
     for conn, r in pairs(M.by_conn) do
         cooloo.net.close(conn)
         r.conn = nil

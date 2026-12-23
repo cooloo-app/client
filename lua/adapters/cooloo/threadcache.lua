@@ -2,7 +2,7 @@
 -- worker; decode at most 200 records per completion, not a UI-thread file scan.
 local Threads=require 'workbench.threads'
 local M={}
-function M.new(chat,job,decode)
+function M.new(chat,job,decode,observe)
   local self={indexes={}}
   function self:message(id,m)
     local own=chat.identity()
@@ -12,6 +12,7 @@ function M.new(chat,job,decode)
       context=peer,target=peer or id,cursor=m.endoff}
   end
   function self:add(id,m)
+    if observe and m.from then observe(m.from) end
     local index=self.indexes[id]
     if not index then index=Threads.index();index.ready=false;self.indexes[id]=index end
     if m.id then index:add(self:message(id,m)) end

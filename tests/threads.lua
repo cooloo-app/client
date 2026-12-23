@@ -101,4 +101,29 @@ local up={open=function()return {a} end,thread_index=function()return ui end,
 local uw=require('plugins.workspace.model').new(up);local _,ud=uw:select('inbox')
 ud:set_projection(T.header(root,'different'));assert(not uw:send('inbox') and calls==0)
 ud:set_projection(unknown.text);assert(uw:send('inbox') and calls==1)
+-- Render-time nickname resolution updates frozen Threads.index root+reply and workspace model refreshes on names_revision.
+local hex_sender=string.rep('e',64)
+local frozen_idx=T.index()
+local frozen_root={id=uuid(801),ts=10,from=hex_sender,sender_id=hex_sender,text='frozen root',context='room'}
+local frozen_reply={id=uuid(802),ts=11,from=hex_sender,sender_id=hex_sender,text=T.header(frozen_root.id,'frozen reply'),context='room'}
+frozen_idx:add(frozen_root);frozen_idx:add(frozen_reply)
+local resolved_nick=hex_sender
+local current_rev,names_rev=1,0
+local np={
+  open=function() return {frozen_root,frozen_reply} end,
+  thread_index=function() return frozen_idx end,
+  revision=function() return current_rev end,
+  names_revision=function() return names_rev end,
+  resolve_name=function(_,sid) return sid==hex_sender and resolved_nick or sid end,
+}
+local nw=require('plugins.workspace.model').new(np)
+local doc=nw:select('room')
+assert(doc.projection:find('  '..hex_sender..'\nfrozen root',1,true))
+assert(doc.projection:find('  '..hex_sender..'\nfrozen reply',1,true))
+resolved_nick='alice-resolved';names_rev=1
+nw:refresh()
+assert(doc.projection:find('  alice-resolved\nfrozen root',1,true))
+assert(doc.projection:find('  alice-resolved\nfrozen reply',1,true))
+local root_line=doc.anchors[frozen_root.id]
+assert(doc.chat_headers[root_line] and doc.chat_headers[root_line].last==doc.chat_headers[root_line].first+#'alice-resolved')
 print('threads: grammar, projection, privacy, history paging, inbox routing, trim/ACK, 9-cap OK')

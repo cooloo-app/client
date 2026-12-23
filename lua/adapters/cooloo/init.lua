@@ -29,8 +29,18 @@ function M.new()
     if not id then callback(false,{},-1);return false,err end
     p.jobs[id]={epoch=p.epoch,callback=callback};return true
   end
-  local threadcache=require('adapters.cooloo.threadcache').new(chat,job,cooloo.record)
+  local NameCache=require 'adapters.cooloo.namecache'
+  local namecache=NameCache.new{clock=function() return p.clock() end,
+    read_file=system and system.read_file,write_file=system and system.write_file,
+    make_dir=system and system.make_dir}
+  local threadcache=require('adapters.cooloo.threadcache').new(chat,job,cooloo.record,
+    function(sid) namecache:observe(sid) end)
   function p:thread_index(id) return threadcache:get(id) end
+  function p:resolve_name(id) return namecache:resolve(id) end
+  function p:names_revision() return namecache:revision() end
+  chat.observe_sender=function(sid) namecache:observe(sid) end
+  chat.on_info=function(id,nick) namecache:on_info(id,nick) end
+  chat.on_ctrl_closed=function() namecache:on_disconnect() end
   chat.sent_added=function(r,m) threadcache:add(r.name,m) end
   local function state_error(err)
     p.read_error='Read state: '..tostring(err)
@@ -336,6 +346,7 @@ function M.new()
       for _,v in ipairs(records) do
         local m=cooloo.record(v.json)
         if m and not r.ends[v.offset] then
+          namecache:observe(m.from)
           all[#all+1]={id=m.id,endoff=v.offset,ts=m.ts,nick=(chat.names or {})[m.from] or m.from,from=m.from,text=m.content}
           r.ends[v.offset]=true
         end
@@ -535,6 +546,12 @@ function M.new()
   end
   function p:poll(events)
     if self.closed then return end
+    if chat.ctrl_up and chat.identity_confirmed then
+      namecache:bind(p:settings_root())
+    end
+    if chat.ctrl_up and chat.registered and not chat.auth_failed and chat.ctrl then
+      namecache:flush(self.clock(),function(id) return cooloo.net.send(chat.ctrl,'META '..id..'\n') end)
+    end
     for _,result in ipairs(cooloo.cache_async.poll()) do
       local j=self.jobs[result.id];self.jobs[result.id]=nil
       if j and j.epoch==self.epoch then j.callback(result.ok,result.records,result.offset) end
@@ -618,6 +635,10 @@ function M.new()
     if not chat.registered and chat.ctrl_up then self.status=self.status..' | Workspace: Register' end
     if next(self.trust) then self.status='Trust required: Workspace: Trust Server' end
     self.identity_label='effective '..tostring(chat.identity())..' / login '..tostring(cooloo.public_id())
+    if chat.ctrl_up and chat.identity_confirmed then
+      namecache:bind(p:settings_root())
+      namecache:save()
+    end
   end
   function p:trust_server()
     for c,fp in pairs(self.trust) do
@@ -642,12 +663,13 @@ function M.new()
   end
   function p:identity(id)
     if id and (#id~=64 or not id:match('^[0-9a-f]+$')) then return false end
-    reset();self.read_error=nil;self.attention_serial=0
+    reset();namecache:reset();self.read_error=nil;self.attention_serial=0
     self.deliveries={};self.subscriptions={};self.suppressed={};self.selected=nil;chat.subscriptions={}
     return chat.use_identity(id)
   end
-  function p:reconnect() reset();self.read_error=nil;chat.reconnect();self:schedule() end
+  function p:reconnect() reset();namecache:on_disconnect();self.read_error=nil;chat.reconnect();self:schedule() end
   function p:close()
+    namecache:save()
     reset();chat.close_all();self.closed=true;self.subscriptions={};chat.subscriptions={}
   end
   return p

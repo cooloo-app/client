@@ -34,7 +34,8 @@ function M.project(messages, options)
     assert(type(m.text)=='string' and utf8.len(m.text), 'invalid UTF-8 message')
     local stamp = options.format_time and options.format_time(m.ts or 0)
       or assert(os.date(options.local_time and '%H:%M' or '!%H:%M', m.ts or 0))
-    local name = (m.from or '?'):gsub('[%c]', ' ')
+    local resolved = options.resolve_name and m.sender_id and options.resolve_name(m.sender_id)
+    local name = (resolved or m.from or '?'):gsub('[%c]', ' ')
     local _,body=Threads.parse(m.text)
     if entry.problem then body='['..entry.problem..']\n'..body end
     if i>1 and not entry.reply then lines[#lines+1]='\n';line=line+1 end
