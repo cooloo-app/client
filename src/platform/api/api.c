@@ -17,6 +17,7 @@
 #include <windows.h>
 #include <shobjidl.h>
 #include <direct.h>
+#include <wchar.h>
 #else
 #include <unistd.h>
 #include <fcntl.h>
@@ -111,9 +112,58 @@ static int minimized(lua_State *L) {
     SDL_Window *w=window();
     lua_pushboolean(L,w && (SDL_GetWindowFlags(w)&SDL_WINDOW_MINIMIZED));return 1;
 }
+#if defined(_WIN32) || defined(COOLOO_BADGE_TEST)
+static void render_win_badge(Uint32 *pixels, int scale, int count) {
+    static const unsigned char digits[10][7] = {
+        {0x0E,0x11,0x11,0x11,0x11,0x11,0x0E},
+        {0x04,0x0C,0x04,0x04,0x04,0x04,0x0E},
+        {0x0E,0x11,0x01,0x06,0x08,0x10,0x1F},
+        {0x0E,0x11,0x01,0x06,0x01,0x11,0x0E},
+        {0x02,0x06,0x0A,0x12,0x1F,0x02,0x02},
+        {0x1F,0x10,0x1E,0x01,0x01,0x11,0x0E},
+        {0x0E,0x10,0x1E,0x11,0x11,0x11,0x0E},
+        {0x1F,0x01,0x02,0x04,0x08,0x08,0x08},
+        {0x0E,0x11,0x11,0x0E,0x11,0x11,0x0E},
+        {0x0E,0x11,0x11,0x0F,0x01,0x01,0x0E}
+    };
+    int size = 16 * scale;
+    int r2 = (size - 1) * (size - 1) + size;
+    for (int y = 0; y < size; y++) {
+        int dy = 2 * y - (size - 1);
+        for (int x = 0; x < size; x++) {
+            int dx = 2 * x - (size - 1);
+            pixels[y * size + x] = (dx * dx + dy * dy <= r2) ? 0xFFE53935u : 0x00000000u;
+        }
+    }
+    if (count > 99) count = 99;
+    if (count < 1) return;
+    int d[2], ndigits = count >= 10 ? 2 : 1;
+    if (ndigits == 2) { d[0] = count / 10; d[1] = count % 10; }
+    else { d[0] = count; }
+    int tw = ndigits * 5 + (ndigits - 1);
+    int x0 = (16 - tw) / 2;
+    int y0 = (16 - 7) / 2;
+    for (int i = 0; i < ndigits; i++) {
+        int gx = x0 + i * 6;
+        for (int row = 0; row < 7; row++) {
+            unsigned char bits = digits[d[i]][row];
+            for (int col = 0; col < 5; col++) {
+                if (!(bits & (1u << (4 - col)))) continue;
+                int px0 = (gx + col) * scale;
+                int py0 = (y0 + row) * scale;
+                for (int sy = 0; sy < scale; sy++)
+                    for (int sx = 0; sx < scale; sx++)
+                        pixels[(py0 + sy) * size + (px0 + sx)] = 0xFFFFFFFFu;
+            }
+        }
+    }
+}
+#endif
 /* Policy is supplied by Lua. Native code only displays its aggregate. */
 static int set_unread(lua_State *L) {
-    int unread=luaL_checkinteger(L,1)>0;
+    lua_Integer raw=luaL_checkinteger(L,1);
+    int count=raw<=0?0:(raw>99?99:(int)raw);
+    int unread=count>0;
     SDL_Window *w=window();
     if(!w)return 0;
 #ifdef _WIN32
@@ -124,24 +174,29 @@ static int set_unread(lua_State *L) {
             &IID_ITaskbarList3,(void **)&taskbar))) {
         if(SUCCEEDED(ITaskbarList3_HrInit(taskbar))) {
             HICON icon=NULL;
+            wchar_t desc[32]=L"";
             if(unread) {
+                int scale=GetSystemMetrics(SM_CXSMICON)>16?2:1;
+                int size=16*scale;
                 BITMAPINFO info;memset(&info,0,sizeof info);
                 info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
-                info.bmiHeader.biWidth=16;info.bmiHeader.biHeight=-16;
+                info.bmiHeader.biWidth=size;info.bmiHeader.biHeight=-size;
                 info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;
+                info.bmiHeader.biCompression=BI_RGB;
                 void *pixels=NULL;
                 HBITMAP color=CreateDIBSection(NULL,&info,DIB_RGB_COLORS,&pixels,NULL,0);
-                BYTE maskbits[32]={0};HBITMAP mask=CreateBitmap(16,16,1,1,maskbits);
+                BYTE maskbits[128]={0};HBITMAP mask=CreateBitmap(size,size,1,1,maskbits);
                 if(color && mask && pixels) {
-                    Uint32 *p=pixels;
-                    for(int y=0;y<16;y++)for(int x=0;x<16;x++)
-                        p[y*16+x]=((x-8)*(x-8)+(y-8)*(y-8)<=49)?0xfff05a5a:0;
+                    render_win_badge((Uint32 *)pixels,scale,count);
                     ICONINFO ii={TRUE,0,0,mask,color};icon=CreateIconIndirect(&ii);
                 }
                 if(color)DeleteObject(color);
                 if(mask)DeleteObject(mask);
+                if(raw>99)swprintf(desc,32,L"99+ unread messages");
+                else if(count==1)swprintf(desc,32,L"1 unread message");
+                else swprintf(desc,32,L"%d unread messages",count);
             }
-            ITaskbarList3_SetOverlayIcon(taskbar,hwnd,icon,unread?L"Unread messages":L"");
+            ITaskbarList3_SetOverlayIcon(taskbar,hwnd,icon,desc);
             if(icon)DestroyIcon(icon);
         }
         ITaskbarList3_Release(taskbar);

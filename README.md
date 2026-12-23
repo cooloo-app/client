@@ -257,7 +257,7 @@ Read watermarks sync between devices of the same effective identity; mute does
 not. Use one GUI process per local identity; simultaneous processes sharing a
 cache directory are unsupported.
 
-Windows uses a taskbar overlay dot; macOS uses a Dock badge. Non-muted live
+Windows uses a taskbar overlay badge showing the unread count (capped at 99); macOS uses a Dock badge. Non-muted live
 messages request attention while the window is in the background. Restored
 history sets the persistent badge without requesting attention. The badge clears
 when no non-muted unread remains. Closing a chat releases its foreground stream,
