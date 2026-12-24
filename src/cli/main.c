@@ -12,6 +12,7 @@
  * Running bare prints short help, except Windows desktop launches open the GUI.
  */
 #include "cli.h"
+#include "update.h"
 #include "gui.h"
 #ifndef COOLOO_CLI_ONLY
 #include "luabind.h"
@@ -56,6 +57,7 @@ static void usage(FILE *out)
             "  cooloo --gui [--debug] [--lua-dev DIR]  launch GUI\n"
             "  cooloo --help                      show full help\n"
             "  cooloo version                     print client version\n"
+            "  cooloo upgrade [--check] [--force] check or install latest GitHub Release\n"
             "  flags: --json JSONL schema 1; noninteractive, no read/follow cache\n"
             "         --json follow <id> <offset> explicit business cursor\n"
             "         --as <id> select permitted message identity\n"
@@ -162,8 +164,10 @@ static int run(int argc, char **argv)
     }
 
     if (!strcmp(argv[1], "version") && argc==2) {
-        if(cooloo_machine)machine_version();else puts("cooloo 0.3.15");return 0;
+        if(cooloo_machine)machine_version();else puts("cooloo " COOLOO_VERSION);return 0;
     }
+    if (!strcmp(argv[1], "upgrade"))
+        return cooloo_cli_upgrade(argc, argv);
     if(cooloo_machine&&(!strcmp(argv[1],"history")||!strcmp(argv[1],"chat")||!strcmp(argv[1],"help")||!strcmp(argv[1],"--help")))return 2;
     if (!strcmp(argv[1], "create") || !strcmp(argv[1], "avatar") ||
         !strcmp(argv[1], "meta") || !strcmp(argv[1], "rename") ||
@@ -209,6 +213,7 @@ int main(int argc,char **argv)
     if(status>=0)return status;
     SDL_SetEnvironmentVariable(SDL_GetEnvironment(),"COOLOO_EXECUTABLE",argv[0],true);
 #endif
+    cooloo_upgrade_cleanup_old();
     status=run(argc,argv);
     return cooloo_machine?machine_finish(status):status;
 }

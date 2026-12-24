@@ -22,7 +22,7 @@ int cooloo_gui_run(const char *dev) {
 ''')
     gui = base / 'cooloo-gui-dispatch'
     sources = ['src/cli/main.c', 'src/cli/win_console.c', 'src/cli/cli.c',
-               'src/cli/machine.c', 'src/client/net.c', 'src/client/config.c',
+               'src/cli/machine.c', 'src/cli/update.c', 'src/client/net.c', 'src/client/config.c',
                'src/client/record.c', 'src/client/noise_xx.c', 'vendor/monocypher.c']
     subprocess.run([*shlex.split(os.environ.get('CC', 'cc')),
                     *shlex.split(os.environ.get('CFLAGS', '-O2 -Wall -Wextra -std=c99')),

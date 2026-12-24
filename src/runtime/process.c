@@ -5,6 +5,7 @@
 #include <string.h>
 /* One file task and one persistent console. No shell command interpolation. */
 static SDL_Process *tasks[2];
+static SDL_Process *upgrade_task;
 static int console_task[2];
 static char pending[2][4160];
 static size_t pending_len[2], pending_pos[2];
@@ -63,8 +64,46 @@ static int send_input(lua_State *L) {
     lua_pushboolean(L,1);return 1;
 }
 static int kill_task(lua_State *L) {stop(slot(L));return 0;}
+static void stop_upgrade(void) {
+    if(upgrade_task){SDL_KillProcess(upgrade_task,true);SDL_WaitProcess(upgrade_task,true,NULL);SDL_DestroyProcess(upgrade_task);upgrade_task=NULL;}
+}
+static int upgrade_start(lua_State *L) {
+    int check_only=lua_toboolean(L,1);
+    const char *exe=SDL_GetEnvironmentVariable(SDL_GetEnvironment(),"COOLOO_EXECUTABLE");
+    const char *args[]={exe,"--json","upgrade",check_only?"--check":NULL,NULL};
+    SDL_PropertiesID props;
+    if(!exe)return luaL_error(L,"executable path not initialized");
+    if(upgrade_task){lua_pushboolean(L,0);lua_pushstring(L,"update check/upgrade already running");return 2;}
+    props=SDL_CreateProperties();
+    SDL_SetPointerProperty(props,SDL_PROP_PROCESS_CREATE_ARGS_POINTER,(void *)args);
+    SDL_SetNumberProperty(props,SDL_PROP_PROCESS_CREATE_STDIN_NUMBER,SDL_PROCESS_STDIO_NULL);
+    SDL_SetNumberProperty(props,SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER,SDL_PROCESS_STDIO_APP);
+    SDL_SetNumberProperty(props,SDL_PROP_PROCESS_CREATE_STDERR_NUMBER,SDL_PROCESS_STDIO_APP);
+    upgrade_task=SDL_CreateProcessWithProperties(props);SDL_DestroyProperties(props);
+    lua_pushboolean(L,upgrade_task!=NULL);if(!upgrade_task){lua_pushstring(L,SDL_GetError());return 2;}return 1;
+}
+static int upgrade_poll(lua_State *L) {
+    char buf[8192];size_t n;int status;SDL_PropertiesID props;SDL_IOStream *out,*err;
+    lua_newtable(L);if(!upgrade_task)return 1;
+    props=SDL_GetProcessProperties(upgrade_task);
+    out=SDL_GetProcessOutput(upgrade_task);
+    err=SDL_GetPointerProperty(props,SDL_PROP_PROCESS_STDERR_POINTER,NULL);
+    n=out?SDL_ReadIO(out,buf,sizeof buf):0;lua_pushlstring(L,buf,n);lua_setfield(L,-2,"stdout");
+    n=err?SDL_ReadIO(err,buf,sizeof buf):0;lua_pushlstring(L,buf,n);lua_setfield(L,-2,"stderr");
+    if((out && SDL_GetIOStatus(out)==SDL_IO_STATUS_ERROR) || (err && SDL_GetIOStatus(err)==SDL_IO_STATUS_ERROR)) {
+        lua_pushstring(L,SDL_GetError());lua_setfield(L,-2,"output_error");stop_upgrade();lua_pushinteger(L,-1);lua_setfield(L,-2,"exitcode");return 1;
+    }
+    if(SDL_WaitProcess(upgrade_task,false,&status)) {
+        out=SDL_GetProcessOutput(upgrade_task);
+        err=SDL_GetPointerProperty(props,SDL_PROP_PROCESS_STDERR_POINTER,NULL);
+        if((!out || SDL_GetIOStatus(out)==SDL_IO_STATUS_EOF) && (!err || SDL_GetIOStatus(err)==SDL_IO_STATUS_EOF)){
+            lua_pushinteger(L,status);lua_setfield(L,-2,"exitcode");SDL_DestroyProcess(upgrade_task);upgrade_task=NULL;
+        }
+    }
+    return 1;
+}
 void runtime_register(lua_State *L) {
-    static const luaL_Reg f[]={{"start",start},{"poll",poll},{"send",send_input},{"stop",kill_task},{NULL,NULL}};
+    static const luaL_Reg f[]={{"start",start},{"poll",poll},{"send",send_input},{"stop",kill_task},{"upgrade_start",upgrade_start},{"upgrade_poll",upgrade_poll},{NULL,NULL}};
     luaL_newlib(L,f);lua_setfield(L,-2,"runtime");
 }
-void runtime_shutdown(void){stop(0);stop(1);}
+void runtime_shutdown(void){stop(0);stop(1);stop_upgrade();}

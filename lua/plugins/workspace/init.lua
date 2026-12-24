@@ -12,6 +12,7 @@ function M.install(provider)
   local settings=require('plugins.workspace.settings').new(provider,system,function(message) core.error('%s',message) end)
   local workspace=require('plugins.workspace.model').new(provider,storage,transcripts,settings)
   local files=require('plugins.workspace.files').new(system,provider)
+  local updater=require('plugins.workspace.updater').install()
   local chats,file_resources,collapsed={},{},{}
   local browser,last_focus,stamp
   local host=require 'core.host'
@@ -410,6 +411,7 @@ function M.install(provider)
   return {poll=function(events, network_only)
     provider:poll(events)
     if network_only then return end
+    updater:poll()
     sync_ui()
     workspace:refresh()
     local clock=system.get_time()

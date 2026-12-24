@@ -1,4 +1,5 @@
 #include "machine.h"
+#include "cli.h"
 #include "message_id.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -90,5 +91,5 @@ int machine_finish(int status)
 }
 void machine_version(void)
 {
-    puts("{\"schema\":1,\"type\":\"result\",\"binary_version\":\"0.3.15\",\"schema_versions\":[1],\"capabilities\":[\"json-output\",\"follow-offset\",\"no-cache\",\"sent\",\"delegation\",\"mirror\",\"message-uuid-v4\",\"idempotent-send\"]}");
+    puts("{\"schema\":1,\"type\":\"result\",\"binary_version\":\"" COOLOO_VERSION "\",\"schema_versions\":[1],\"capabilities\":[\"json-output\",\"follow-offset\",\"no-cache\",\"sent\",\"delegation\",\"mirror\",\"message-uuid-v4\",\"idempotent-send\"]}");
 }

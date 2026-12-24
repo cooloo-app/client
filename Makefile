@@ -34,7 +34,7 @@ SDL_WIN_CMAKE_FLAGS := $(SDL_CMAKE_FLAGS) -DSDL_RENDER=OFF -DSDL_METAL=OFF
 NOISE_SRC := src/client/noise_xx.c vendor/monocypher.c
 LUA_SRC   := $(filter-out vendor/lua/lua.c vendor/lua/luac.c,$(wildcard vendor/lua/*.c))
 CLIENT_SRC := src/client/net.c src/client/config.c src/client/record.c $(NOISE_SRC)
-CLI_SRC := src/cli/main.c src/cli/win_console.c src/cli/cli.c src/cli/machine.c
+CLI_SRC := src/cli/main.c src/cli/win_console.c src/cli/cli.c src/cli/machine.c src/cli/update.c
 CORE_SRC  := $(CLI_SRC) $(CLIENT_SRC)
 RUNTIME_SRC := src/runtime/runner.c src/runtime/process.c
 TEXT_GUI_SRC := src/platform/gui.c src/platform/font.c src/platform/renderer.c src/platform/rencache.c src/platform/luabind.c src/platform/api/api.c src/platform/api/file.c src/platform/api/renderer.c src/platform/api/renderer_font.c
@@ -224,6 +224,7 @@ test-workbench-headless: cooloo-workbench $(BUILD)/lua-runner
 test: cooloo-cli
 	CC="$(CC)" CFLAGS="$(CFLAGS)" python3 tests/config_test.py
 	CC="$(CC)" CFLAGS="$(CFLAGS)" python3 tests/startup_test.py
+	python3 tests/update_test.py
 	python3 tests/protocol2_test.py
 	python3 tests/trust_test.py
 	mkdir -p $(BUILD)
