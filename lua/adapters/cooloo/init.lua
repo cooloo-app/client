@@ -30,7 +30,7 @@ function M.new()
     p.jobs[id]={epoch=p.epoch,callback=callback};return true
   end
   local NameCache=require 'adapters.cooloo.namecache'
-  local namecache=NameCache.new{clock=function() return p.clock() end,
+  local namecache=NameCache.new{
     read_file=system and system.read_file,write_file=system and system.write_file,
     make_dir=system and system.make_dir}
   local threadcache=require('adapters.cooloo.threadcache').new(chat,job,cooloo.record,
@@ -550,7 +550,7 @@ function M.new()
       namecache:bind(p:settings_root())
     end
     if chat.ctrl_up and chat.registered and not chat.auth_failed and chat.ctrl then
-      namecache:flush(self.clock(),function(id) return cooloo.net.send(chat.ctrl,'META '..id..'\n') end)
+      namecache:flush(nil,function(id) return cooloo.net.send(chat.ctrl,'META '..id..'\n') end)
     end
     for _,result in ipairs(cooloo.cache_async.poll()) do
       local j=self.jobs[result.id];self.jobs[result.id]=nil

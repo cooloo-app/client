@@ -220,11 +220,13 @@ cooloo.net.close(chat.ctrl);event('net_closed',chat.ctrl)
 p:reconnect();event('net_ready',chat.ctrl);event('net_line',chat.ctrl,'END')
 p:poll{}
 assert(requests('META '..P_OTHER..'\n')==meta_before+2,'in-flight META should retry after reconnect')
+time=time+0.37
 event('net_line',chat.ctrl,'INFO '..P_OTHER..' user - 000 m101')
 assert(p:resolve_name(P_OTHER)=='m101' and p:names_revision()>rev0)
 p:poll{}
 local saved_names=state_files[p:settings_root()..'/names.v1']
-assert(saved_names and saved_names:find(P_OTHER..' '..tostring(time)..' m101',1,true),'names.v1 persisted')
+local saved_ts=tonumber(saved_names and saved_names:match(P_OTHER..' (%d+) m101'))
+assert(saved_ts and math.abs(saved_ts-os.time())<=10,'names.v1 persisted with integer wall-clock timestamp')
 p:close();assert(next(conns)==nil)
 io.open=original_open
 print('provider: read/focus/mute/attention, async checkpoint ordering, subscriptions/overflow, stale identity, send ACK/rejection/uncertainty/capabilities passed')

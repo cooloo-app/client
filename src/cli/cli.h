@@ -2,7 +2,7 @@
 #ifndef COOLOO_CLI_H
 #define COOLOO_CLI_H
 
-#define COOLOO_VERSION "0.3.16"
+#define COOLOO_VERSION "0.3.17"
 
 void cooloo_cli_reset(void);
 int cooloo_cli_request(int argc, char **argv);

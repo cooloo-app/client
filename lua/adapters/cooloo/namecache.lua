@@ -53,7 +53,7 @@ function M.new(opts)
 
   function self:on_info(id, nick, now)
     if not is_id(id) or not valid_nick(nick) then return end
-    now = now or clock()
+    now = math.floor(tonumber(now or clock()) or 0)
     self.wanted[id] = nil
     self.inflight[id] = nil
     self.retries[id] = nil
@@ -159,7 +159,7 @@ function M.new(opts)
     table.sort(items, function(a, b) return a.id < b.id end)
     local out = { 'v1\n' }
     for _, item in ipairs(items) do
-      out[#out + 1] = ('%s %d %s\n'):format(item.id, item.updated_at, item.nick)
+      out[#out + 1] = ('%s %d %s\n'):format(item.id, math.floor(item.updated_at), item.nick)
     end
     local call_ok, write_ok = pcall(write_file, self._path, table.concat(out))
     if call_ok and write_ok then

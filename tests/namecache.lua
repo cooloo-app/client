@@ -97,4 +97,27 @@ local rev_before=nc2:revision()
 nc2:reset()
 assert(nc2:resolve(B)==B and nc2:revision()==rev_before+1)
 
+-- Fractional float clock (like monotonic cooloo.time) must still persist valid integer timestamps.
+local float_files={}
+local nc_float=NameCache.new{
+  clock=function() return 1700000000.75 end,
+  read_file=function(p) return float_files[p] end,
+  write_file=function(p,v) float_files[p]=v; return true end,
+  make_dir=function() return true end,
+}
+nc_float:bind('/tmp/cache/float')
+nc_float:observe(A)
+local float_sent={}
+nc_float:flush(nil, function(id) float_sent[#float_sent+1]=id; return true end)
+assert(#float_sent==1 and float_sent[1]==A)
+nc_float:on_info(A, 'float-nick')
+assert(nc_float:save())
+local nc_float_reload=NameCache.new{
+  clock=function() return 1700000005.25 end,
+  read_file=function(p) return float_files[p] end,
+  write_file=function(p,v) float_files[p]=v; return true end,
+}
+nc_float_reload:bind('/tmp/cache/float')
+assert(nc_float_reload:resolve(A)=='float-nick')
+
 print('namecache: observe/resolve/flush/backoff/ttl/persistence/reset OK')
